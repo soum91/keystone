@@ -20,6 +20,15 @@
       "screenshotURLs": [],
       "versions": [
         {
+          "version": "1.0.124",
+          "buildVersion": "124",
+          "date": "2026-11-29T21:47:10Z",
+          "localizedDescription": "- Keep Tuya cloud backup tiles visible even if bridge has stale local online status (08f94cb)\n- Preserve fresh Tuya DHCP discovery and LAN failure counters across repeated Afterglow syncs (1.11.17) (9cad108)",
+          "downloadURL": "https://github.com/soum91/keystone/releases/download/build-124/Keystone-1.0.124-build-124.ipa",
+          "size": 2426115,
+          "minOSVersion": "17.0"
+        },
+        {
           "version": "1.0.123",
           "buildVersion": "123",
           "date": "2026-11-29T21:44:48Z",
@@ -234,22 +243,13 @@
           "downloadURL": "https://github.com/soum91/keystone/releases/download/build-59/Keystone-1.0.0-build-59.ipa",
           "size": 2017382,
           "minOSVersion": "17.0"
-        },
-        {
-          "version": "1.0.0.58",
-          "buildVersion": "58",
-          "date": "2026-11-21T06:09:02Z",
-          "localizedDescription": "- Bridge 1.11.5: reduce network starvation and preserve local HomeKit during DNS outages (725f0de)\n- docs: record factual changes for firmware-build-155 [skip ci] (e6d28de)\n- docs: record factual changes for build-57 [skip ci] (533623f)",
-          "downloadURL": "https://github.com/soum91/keystone/releases/download/build-58/Keystone-1.0.0-build-58.ipa",
-          "size": 2009232,
-          "minOSVersion": "17.0"
         }
       ],
-      "version": "1.0.123",
-      "versionDate": "2026-11-29T21:44:48Z",
-      "versionDescription": "- Use tuple-safe mapping for cloud switch channel identifiers in Keystone Home (473c657)\n- Add actual Tuya cloud light, outlet, and wall switch controls to customizable Keystone Home dashboard (b2fe8db)\n- Add configurable Tuya cloud device Home card and preserve existing layout order (f75185e)\n- Refresh rotated Tuya local keys from device details and maintain separate cloud status for Home controls (47be8ad)\n- docs: record factual changes for firmware-build-193 [skip ci] (c30df93)\n- docs: record factual changes for build-119 [skip ci] (68a9878)",
-      "downloadURL": "https://github.com/soum91/keystone/releases/download/build-123/Keystone-1.0.123-build-123.ipa",
-      "size": 2422354,
+      "version": "1.0.124",
+      "versionDate": "2026-11-29T21:47:10Z",
+      "versionDescription": "- Keep Tuya cloud backup tiles visible even if bridge has stale local online status (08f94cb)\n- Preserve fresh Tuya DHCP discovery and LAN failure counters across repeated Afterglow syncs (1.11.17) (9cad108)",
+      "downloadURL": "https://github.com/soum91/keystone/releases/download/build-124/Keystone-1.0.124-build-124.ipa",
+      "size": 2426115,
       "appPermissions": {}
     },
     {
