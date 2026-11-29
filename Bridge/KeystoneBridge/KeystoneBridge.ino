@@ -27,10 +27,11 @@
 #include <time.h>
 #include <vector>
 #include <algorithm>
+#include <atomic>
 #include "TuyaLan.h"
 #include "Display.h"
 
-#define FW_VERSION "1.11.14"
+#define FW_VERSION "1.11.15"
 #include <esp_system.h>
 #if __has_include("esp_bt.h")
 #include "esp_bt.h"
@@ -1717,6 +1718,7 @@ void setup() {
 }
 
 void loop() {
+  screen::pollButton(otaActive || setupOnly);
   labelAt(crumbHome, "apple home");
   homeSpan.poll();
   labelAt(crumbHome, "idle (home loop)");

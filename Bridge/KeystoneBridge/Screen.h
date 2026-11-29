@@ -285,34 +285,61 @@ static const int WAKE_PIN = 9;
 #else
 static const int WAKE_PIN = 0;
 #endif
-static uint32_t wakeUntil = 0;
+// Sample the physical button on HomeSpan's core, independently of network work and OLED.
+static std::atomic<uint32_t> wakeUntil{0};
+static std::atomic<uint32_t> buttonHeldMs{0};
 static bool wakeInit = false;
-static uint32_t heldSince = 0;
-static uint32_t clearedAt = 0;
+static const uint32_t WIFI_HOLD_MS = 5000;
+static const uint32_t BUTTON_DEBOUNCE_MS = 40;
 
-// Holding BOOT for 8 s clears every app pairing (Afterglow, Keystone, Subwave, Exhale, Redshift, Equinox).
-// Wi-Fi, Apple Home and all device settings stay. Physical access is the proof of ownership.
-static void clearAllPairings() {
-  token = ""; prefs.remove("token");
-  barToken = ""; prefs.remove("bartoken");
-  for (const char *k : {"keystone", "exhale", "redshift", "equinox", "nightjar", "socket"}) devClearAll(k);
-  logEvent("All app pairings cleared with the BOOT button");
-  clearedAt = millis();
-  if (!clearedAt) clearedAt = 1;
+static void pollButton(bool blocked) {
+  const uint32_t now = millis();
+  static bool rawDown = false, stableDown = false, armed = false;
+  static uint32_t changedAt = 0, pressedAt = 0;
+  if (!wakeInit) {
+    pinMode(WAKE_PIN, INPUT_PULLUP);
+    wakeUntil.store(now + (cfg.on ? 60000 : 10000));
+    rawDown = stableDown = digitalRead(WAKE_PIN) == LOW;
+    changedAt = now;
+    wakeInit = true;
+  }
+  const bool down = digitalRead(WAKE_PIN) == LOW;
+  if (down != rawDown) { rawDown = down; changedAt = now; }
+  if (now - changedAt >= BUTTON_DEBOUNCE_MS && stableDown != rawDown) {
+    stableDown = rawDown;
+    if (stableDown) {
+      pressedAt = changedAt;
+    } else {
+      const bool recover = armed && !blocked && (changedAt - pressedAt >= WIFI_HOLD_MS);
+      buttonHeldMs.store(0);
+      if (recover) {
+        // GPIO0 must be released before restarting, or the chip can enter its ROM bootloader.
+        // HomeSpan X erases only the WIFI NVS namespace. Never clear app or HomeKit pairings.
+        Serial.println("[keystone] BOOT released after long hold: Wi-Fi setup");
+        homeSpan.processSerialCommand("X");
+        ESP.restart();
+      }
+      armed = !blocked;
+    }
+  }
+  if (blocked) {
+    armed = false;
+    buttonHeldMs.store(0);
+    return;
+  }
+  // A button held at startup or during OTA is not a new gesture.
+  if (!stableDown && !rawDown && now - changedAt >= BUTTON_DEBOUNCE_MS) armed = true;
+  if (stableDown && armed) {
+    wakeUntil.store(now + 30000);
+    buttonHeldMs.store((rawDown ? now : changedAt) - pressedAt);
+  }
 }
 
 static void draw() {
-  // On for the first minute after boot (who and where it is), or just 10 s when the screen is set to off.
-  if (!wakeInit) { pinMode(WAKE_PIN, INPUT_PULLUP); wakeInit = true; wakeUntil = cfg.on ? 60000 : 10000; }
-  if (digitalRead(WAKE_PIN) == LOW) {
-    wakeUntil = millis() + 30000;
-    if (!heldSince) heldSince = millis();
-    if (heldSince != 1 && millis() - heldSince >= 8000) { clearAllPairings(); heldSince = 1; }
-  } else {
-    heldSince = 0;
-  }
-  if (!oled::present()) return;   // the button reset above works without a screen too
-  bool woke = (int32_t)(wakeUntil - millis()) > 0;
+  if (!oled::present()) return;
+  const uint32_t heldMs = buttonHeldMs.load();
+  const bool setup = (WiFi.getMode() & WIFI_AP) != 0;
+  bool woke = setup || (int32_t)(wakeUntil.load() - millis()) > 0;
   bool ident = (identifyUntil && (int32_t)(identifyUntil - millis()) > 0) || woke;
   bool countdown = ruleDueMs != 0;
   bool night = isNight() && !ident;
@@ -327,14 +354,16 @@ static void draw() {
 
   G().clearBuffer();
   wifi_mode_t mode = WiFi.getMode();
-  if (clearedAt && millis() - clearedAt < 15000) {
-    statusBar("Pairings cleared");
-    bodyLines("All apps can pair", "again. Wi-Fi and", "Apple Home are kept.", nullptr);
-  } else if (heldSince > 1 && millis() - heldSince > 1000) {
+  if (setup) {
+    statusBar("Wi-Fi setup");
+    bodyLines("Join Keystone-Setup", "Open 192.168.4.1", "Choose 2.4GHz Wi-Fi", "Home pairing stays.");
+  } else if (heldMs >= WIFI_HOLD_MS) {
+    statusBar("Release BOOT");
+    bodyLines("Wi-Fi setup ready", "Let go to restart.", "Pairings are kept.");
+  } else if (heldMs >= 500) {
     statusBar("Keep holding BOOT");
-    int left = max(0, 8 - (int)((millis() - heldSince) / 1000));
-    String l = "Clears app pairings in " + String(left) + "s";
-    bodyLines(l.c_str(), "Let go to cancel.", nullptr, nullptr);
+    String l = "Wi-Fi setup in " + String((WIFI_HOLD_MS - heldMs + 999) / 1000) + "s";
+    bodyLines(l.c_str(), "Let go to cancel.");
   } else if (woke && !(identifyUntil && (int32_t)(identifyUntil - millis()) > 0)) {
     // Woken by the button or just booted: who and where it is.
     statusBar(bridgeName);
@@ -349,17 +378,9 @@ static void draw() {
     centered("This is your bridge", 36);
     centered(WiFi.localIP().toString(), 52);
     if ((millis() / 400) % 2) G().drawFrame(0, 0, 128, 64);
-  } else if (WiFi.status() != WL_CONNECTED && (mode & WIFI_AP)) {
-    statusBar(String("Wi-Fi setup ") + String(ESP.getFreeHeap() / 1024) + "K");
-    if (provision::status.length()) {
-      String a = provision::status.substring(0, 21), b = provision::status.substring(21, 42), c = provision::status.substring(42, 63);
-      bodyLines(a.c_str(), b.c_str(), c.c_str(), nullptr);
-    } else {
-      bodyLines("Join Keystone-Setup", "(no password), or on", "a computer go to", "soum91.github.io/...");
-    }
   } else if (WiFi.status() != WL_CONNECTED) {
     statusBar("Connecting...");
-    bodyLines("Looking for Wi-Fi.", "Wrong network? Reset", "Wi-Fi in Keystone or", "type W in console");
+    bodyLines("Looking for Wi-Fi.", "Hold BOOT for 5s,", "then release for", "Wi-Fi setup.");
   } else if (!token.length() && devToken("keystone").isEmpty()) {
     statusBar(WiFi.localIP().toString());
     bodyLines("Pair in Keystone,", "then Home app: add", "Keystone Bridge,", "code 466-37-726");

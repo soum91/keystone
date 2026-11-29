@@ -37,6 +37,14 @@ Boards with a built-in 0.96" OLED (like the ideaspark ESP32) show setup steps, t
 
 Join the open network **Keystone-Setup** (the setup page pops up), or use the web installer's **Connect to Wi-Fi** over USB. Pick your 2.4 GHz Wi-Fi; the Apple Home code is `466-37-726` unless you set one.
 
+### Recover Wi-Fi without a computer (firmware 1.11.15+)
+
+With the bridge powered and running, hold **BOOT** (GPIO0, right of USB on the ideaspark ESP32) for five seconds, until the OLED says **Release BOOT**, then release. Do not press EN or hold BOOT while applying power. A short press still wakes the OLED; releasing before five seconds cancels recovery. The gesture is ignored during firmware updates and on an already unconfigured boot.
+
+The bridge clears only stored Wi-Fi credentials using HomeSpan's Wi-Fi-only reset and restarts into the open **Keystone-Setup** hotspot. Join it on the iPhone, open http://192.168.4.1 if the portal does not appear, and select the new 2.4 GHz network/password. Leave the optional Apple Home code blank. HomeKit identity, companion-app pairings, device settings, and automations are retained. The old BOOT gesture that cleared companion-app pairings is removed; individual pairing resets remain in Keystone.
+
+For the one-time upgrade from older offline firmware, restore the old SSID/password temporarily to allow OTA, or send uppercase `X` via USB serial at 115200 and reconnect before updating. Do not erase flash.
+
 ## 3. Pair with Afterglow
 
 Afterglow › Settings › Apple Home bridge. It finds the bridge on the network, pairs, and sends your lights (local keys and IPs stay on your Wi-Fi). Run **Find lights on Wi-Fi** first; only lights with a Wi-Fi address can be bridged. Whenever lights, scenes or automations change, the app resends on its own next time you open it.

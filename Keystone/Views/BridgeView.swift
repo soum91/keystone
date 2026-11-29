@@ -295,7 +295,7 @@ struct BridgeView: View {
                         Button("Restart the bridge") { confirm = .restart }
                         Button("Change Wi-Fi network", role: .destructive) { confirm = .wifi }
                     } footer: {
-                        Text("Changing Wi-Fi puts the bridge back into setup: join HomeSpan-Setup from your phone and pick the new network.")
+                        Text("Changing Wi-Fi puts the bridge into setup: join Keystone-Setup, then open 192.168.4.1 if needed. Apple Home and app pairings stay.")
                     }
                 } else {
                     Section {
@@ -304,6 +304,10 @@ struct BridgeView: View {
                         LabeledContent("Remote access on this phone", value: store.relay?.on == true ? "Set up" : "Not set up")
                     }
                 }
+                Section {
+                    Text("On bridge firmware 1.11.15 or newer, hold the physical BOOT button for five seconds while the bridge is running, then release. A short press only wakes the display. Join Keystone-Setup in iPhone Wi-Fi settings, then open 192.168.4.1 if the setup page does not appear. Enter your new 2.4 GHz Wi-Fi password; leave the Apple Home code blank. Older firmware uses BOOT to clear app pairings, so update first.")
+                        .font(.footnote)
+                } header: { Text("Offline Wi-Fi recovery") }
 
                 Section {
                     let log = NetLog.lines.suffix(40).joined(separator: "\n")
