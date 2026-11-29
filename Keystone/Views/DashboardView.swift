@@ -440,11 +440,12 @@ struct DashboardView: View {
     // Cloud fallback is an iPhone-side Tuya QR-login service, NOT an ESP32
     // HomeKit accessory. Keep it available when a re-paired device stops
     // answering TCP 6668; don't pretend cloud state came from the bridge.
-    private func cloudDevices(_ info: BridgeInfo) -> [HomeDevice] {
+    private func cloudDevices() -> [HomeDevice] {
+        // Always offer an explicitly labelled cloud control, including when
+        // the bridge's last locally cached "OK" predates Wi-Fi re-pairing.
+        // Never infer LAN reachability from a stale HomeKit accessory state.
         tuya.devices.filter { device in
-            (device.isLight || device.isSwitch) &&
-            !device.cloudControlChannels.isEmpty &&
-            !(info.lights ?? []).contains(where: { $0.id == device.id && $0.ok == true })
+            (device.isLight || device.isSwitch) && !device.cloudControlChannels.isEmpty
         }
     }
 
@@ -473,7 +474,7 @@ struct DashboardView: View {
             if let error = tuya.cloudRefreshError {
                 Text(error).font(.caption).foregroundStyle(Theme.bad)
             }
-            let devices = cloudDevices(info)
+            let devices = cloudDevices()
             if devices.isEmpty {
                 Text(tuya.busy ?? "No cloud-only devices found. Refresh Smart Life in Devices in Apple Home.")
                     .font(.caption).foregroundStyle(.secondary)
@@ -486,7 +487,8 @@ struct DashboardView: View {
                             .foregroundStyle(Theme.yellow)
                         Text(device.name).font(.subheadline.weight(.medium)).lineLimit(2)
                         Spacer()
-                        Text(device.online ? "Cloud" : "Offline")
+                        let bridgeWorks = (info.lights ?? []).contains(where: { $0.id == device.id && $0.ok == true })
+                        Text(device.online ? (bridgeWorks ? "Cloud backup" : "Cloud control") : "Offline")
                             .font(.caption2).foregroundStyle(device.online ? .secondary : Theme.bad)
                     }
                     ForEach(device.cloudControlChannels.map { $0.code }, id: \.self) { code in
