@@ -1,5 +1,15 @@
 # Changelog
 
+## [build-127] - 2026-11-29
+
+## Verified changes since build-124
+
+- Prioritize explicit LAN controls on Home tiles and put Tuya cloud behind manual backup menu ([`dba7cf7b`](https://github.com/soum91/keystone/commit/dba7cf7b06396f379700c3507d6672c70fa8e497); `Keystone/Views/DashboardView.swift`)
+- Add authenticated Tuya local-first power controls with state confirmation and no implicit cloud fallback ([`a4aec964`](https://github.com/soum91/keystone/commit/a4aec964b1acbb1b66840581913664d2ba0464df); `Keystone/Tuya/HomeDevices.swift`)
+- Accept STATUS replies to Tuya 3.3 LAN queries instead of incorrectly timing out ([`d744cfbc`](https://github.com/soum91/keystone/commit/d744cfbca453a0bdbd4a736771f62e46c91879ad); `Keystone/Tuya/TuyaLocal.swift`)
+
+[Inspect exact code changes](https://github.com/soum91/keystone/compare/build-124...build-127)
+
 ## [firmware-build-194] - 2026-11-29
 
 ## Verified changes since firmware-build-193
