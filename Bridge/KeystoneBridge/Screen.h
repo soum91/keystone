@@ -356,7 +356,12 @@ static void draw() {
   wifi_mode_t mode = WiFi.getMode();
   if (setup) {
     statusBar("Wi-Fi setup");
-    bodyLines("Join Keystone-Setup", "Open 192.168.4.1", "Choose 2.4GHz Wi-Fi", "Home pairing stays.");
+    if (provision::status.length()) {
+      String a = provision::status.substring(0, 21), b = provision::status.substring(21, 42), c = provision::status.substring(42, 63);
+      bodyLines(a.c_str(), b.c_str(), c.c_str(), "Home pairing stays.");
+    } else {
+      bodyLines("Join Keystone-Setup", "Open 192.168.4.1", "Choose 2.4GHz Wi-Fi", "Home pairing stays.");
+    }
   } else if (heldMs >= WIFI_HOLD_MS) {
     statusBar("Release BOOT");
     bodyLines("Wi-Fi setup ready", "Let go to restart.", "Pairings are kept.");
