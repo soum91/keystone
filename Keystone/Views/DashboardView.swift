@@ -489,7 +489,7 @@ struct DashboardView: View {
                         Text(device.online ? "Cloud" : "Offline")
                             .font(.caption2).foregroundStyle(device.online ? .secondary : Theme.bad)
                     }
-                    ForEach(device.cloudControlChannels.map(\.code), id: \.self) { code in
+                    ForEach(device.cloudControlChannels.map { $0.code }, id: \.self) { code in
                         let label = device.cloudControlChannels.first(where: { $0.code == code })?.name ?? code
                         let key = device.id + "/" + code
                         let state = tuya.cloudStates[device.id]?[code]
