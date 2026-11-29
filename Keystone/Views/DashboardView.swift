@@ -452,7 +452,7 @@ struct DashboardView: View {
     private func tuyaCloudCard(_ info: BridgeInfo) -> some View {
         VStack(alignment: .leading, spacing: 10) {
             HStack {
-                CardTitle(text: "Cloud switches & lights", icon: "cloud")
+                CardTitle(text: "Direct LAN & cloud backup", icon: "wifi")
                 Spacer()
                 Button {
                     Task {
@@ -465,7 +465,7 @@ struct DashboardView: View {
                     .accessibilityLabel("Refresh Tuya cloud device state")
                     .disabled(tuya.busy != nil)
             }
-            Text("Tuya Smart controls independent of the bridge. Working local accessories stay in Lights above; these are fallback controls, not Apple Home accessories.")
+            Text("Direct local Wi-Fi is the primary control. Cloud is a separate, manual backup when a device won't answer on your LAN. These backup controls are not Apple Home accessories.")
                 .font(.caption2).foregroundStyle(.secondary)
             if let last = tuya.cloudLastChecked {
                 Text("Cloud checked " + last.formatted(date: .omitted, time: .shortened))
@@ -497,37 +497,65 @@ struct DashboardView: View {
                         let state = tuya.cloudStates[device.id]?[code]
                         HStack(spacing: 6) {
                             Text(label).font(.caption).foregroundStyle(.secondary)
-                            Spacer()
-                            if tuya.cloudPending.contains(key) {
+                            Spacer(minLength: 0)
+                            if tuya.localPending.contains(key) || tuya.cloudPending.contains(key) {
                                 ProgressView().controlSize(.small)
-                            } else if let on = state {
-                                Button(on ? "Turn off" : "Turn on") {
-                                    Task {
-                                        if let token = TuyaToken.stored {
-                                            await tuya.cloudSwitch(device.id, code: code, on: !on, token: token)
-                                        }
-                                    }
-                                }
-                                .buttonStyle(.bordered).tint(Theme.yellow)
-                                .disabled(!device.online || TuyaToken.stored == nil)
                             } else {
-                                Button("On") {
-                                    Task {
-                                        if let token = TuyaToken.stored {
-                                            await tuya.cloudSwitch(device.id, code: code, on: true, token: token)
+                                // Always try the authenticated LAN path explicitly.
+                                // A failed LAN command never becomes a silent
+                                // high-latency cloud request.
+                                let canUseLAN = (device.localKey?.utf8.count == 16) &&
+                                    !(device.host ?? "").isEmpty && device.dpID(for: code) != nil &&
+                                    (device.category != "pc" || !device.dpMap.isEmpty)
+                                if let on = state {
+                                    Button(on ? "LAN off" : "LAN on") {
+                                        Task { await tuya.localSwitch(device.id, code: code, on: !on) }
+                                    }
+                                    .buttonStyle(.bordered).tint(Theme.yellow)
+                                    .disabled(!device.online || !canUseLAN)
+                                } else {
+                                    Menu {
+                                        Button("Turn on via LAN") {
+                                            Task { await tuya.localSwitch(device.id, code: code, on: true) }
+                                        }
+                                        Button("Turn off via LAN") {
+                                            Task { await tuya.localSwitch(device.id, code: code, on: false) }
+                                        }
+                                    } label: {
+                                        Label("LAN", systemImage: "wifi")
+                                    }
+                                    .disabled(!device.online || !canUseLAN)
+                                }
+                                Menu {
+                                    Button("Turn on through Tuya cloud") {
+                                        Task {
+                                            if let token = TuyaToken.stored {
+                                                await tuya.cloudSwitch(device.id, code: code, on: true, token: token)
+                                            }
                                         }
                                     }
-                                }
-                                Button("Off") {
-                                    Task {
-                                        if let token = TuyaToken.stored {
-                                            await tuya.cloudSwitch(device.id, code: code, on: false, token: token)
+                                    Button("Turn off through Tuya cloud") {
+                                        Task {
+                                            if let token = TuyaToken.stored {
+                                                await tuya.cloudSwitch(device.id, code: code, on: false, token: token)
+                                            }
                                         }
                                     }
+                                } label: {
+                                    Label("Cloud", systemImage: "cloud")
+                                        .font(.caption)
                                 }
-                                .buttonStyle(.bordered).tint(Theme.yellow)
                                 .disabled(!device.online || TuyaToken.stored == nil)
                             }
+                        }
+                        if !device.hasLocal || device.dpID(for: code) == nil {
+                            Text("LAN needs a recovered IP, local key, and verified DP mapping. Use Recover local device connections.")
+                                .font(.caption2).foregroundStyle(Theme.bad)
+                        }
+                        if let message = tuya.localMessage[key] {
+                            Text(message).font(.caption2).foregroundStyle(
+                                message.hasPrefix("Confirmed directly") ? Theme.good : Theme.bad)
+                                .fixedSize(horizontal: false, vertical: true)
                         }
                         if let message = tuya.cloudMessage[key] {
                             Text(message).font(.caption2).foregroundStyle(Theme.bad)
