@@ -101,11 +101,15 @@ static void listenFor(uint32_t ms) {
   if (!windowUntil) windowUntil = 1;
 }
 
+static void networkChanged() {
+  close(); seen.clear(); windowUntil = 0; nextWindow = millis() + 1000;
+}
 static void begin() {}   // windows open from poll()
 
 static void poll() {
   uint32_t now = millis();
   if (busy && busy()) { close(); return; }
+  if (WiFi.status() != WL_CONNECTED) { close(); return; }
   if (!windowUntil && (int32_t)(now - nextWindow) >= 0) listenFor(15000);   // a 15 s listen every 15 minutes
   if (windowUntil && (int32_t)(now - windowUntil) >= 0) {
     windowUntil = 0;

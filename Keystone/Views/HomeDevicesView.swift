@@ -42,15 +42,21 @@ struct HomeDevicesView: View {
                 deviceSections
                 Section {
                     Button("Refresh from Smart Life") { Task { await reload() } }
-                    Button("Look for them on Wi-Fi again") {
+                    Button("Recover local device connections") {
                         Task {
                             working = "find"
                             defer { working = nil }
+                            await store.findBridgeOnWiFi()
+                            if let t = token { await model.refresh(t) }
                             await model.find(link: store.link)
-                            store.show(await model.push(store.link))
-                            if model.syncFailure == nil, model.devices.contains(where: { $0.isPurifier && $0.inHome }) {
-                                store.show(await model.pushPurifier(store.link))
+                            var result = await model.repairLights(store.link)
+                            let lightError = model.syncFailure
+                            if model.devices.contains(where: { $0.isPurifier && $0.inHome }) {
+                                result += " " + (await model.pushPurifier(store.link, requireVerified: true))
                             }
+                            let failures = [lightError, model.syncFailure].compactMap { $0 }
+                            model.syncFailure = failures.isEmpty ? nil : Array(Set(failures)).joined(separator: " ")
+                            store.show(result)
                             await store.refresh()
                         }
                     }
@@ -69,7 +75,7 @@ struct HomeDevicesView: View {
             if let failure = model.syncFailure {
                 Section {
                     Text(failure).font(.footnote).foregroundStyle(Theme.bad)
-                    Text("No bridge changes are confirmed. Your selections are kept on this phone for retry.")
+                    Text("Unavailable devices are retained. Other updates may have succeeded; check device status.")
                         .font(.caption).foregroundStyle(.secondary)
                 } header: { Text("Apple Home sync failed") }
             }

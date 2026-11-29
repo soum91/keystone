@@ -45,6 +45,10 @@ The bridge clears only stored Wi-Fi credentials using HomeSpan's Wi-Fi-only rese
 
 For the one-time upgrade from older offline firmware, restore the old SSID/password temporarily to allow OTA, or send uppercase `X` via USB serial at 115200 and reconnect before updating. Do not erase flash.
 
+### Recover local devices (firmware 1.11.16+)
+
+Use **Recover local device connections** in Keystone to refresh keys, verify addresses via a local handshake, and merge only verified devices. Offline accessories are retained. The purifier is repaired separately and is not removed if verification fails. The bridge starts a short discovery window on association/address change. Matter-only devices and Sony/Vizio discovery are not covered. Bridge acknowledgment is not proof of downstream control.
+
 ## 3. Pair with Afterglow
 
 Afterglow › Settings › Apple Home bridge. It finds the bridge on the network, pairs, and sends your lights (local keys and IPs stay on your Wi-Fi). Run **Find lights on Wi-Fi** first; only lights with a Wi-Fi address can be bridged. Whenever lights, scenes or automations change, the app resends on its own next time you open it.

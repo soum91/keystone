@@ -31,7 +31,7 @@
 #include "TuyaLan.h"
 #include "Display.h"
 
-#define FW_VERSION "1.11.15"
+#define FW_VERSION "1.11.16"
 #include <esp_system.h>
 #if __has_include("esp_bt.h")
 #include "esp_bt.h"
@@ -1257,7 +1257,7 @@ static void handleConfig() {
 
 // Keystone's own list of lights and switches: {"lights":[...]} in Afterglow's format. Replaces the
 // previous Keystone list; Afterglow's lights stay. Restarts only if Home's accessory list changes.
-static void handleKsLights() {
+static void handleKsLightsImpl(bool repair) {
   if (!screen::adminOK()) { respond(401, "{\"error\":\"unauthorized\"}"); return; }
   String body = reqBody();
   std::vector<Light> check;
@@ -1272,9 +1272,35 @@ static void handleKsLights() {
     respond(409, "{\"error\":\"Lights and switches are disabled under Bridge features; enable them before sending\"}");
     return;
   }
+  const size_t updated = check.size();
+  if (repair) {
+    JsonDocument stored;
+    String previous = loadKsConfig();
+    if (previous.length() && (deserializeJson(stored, previous) || !stored["lights"].is<JsonArray>())) {
+      respond(500, "{\"error\":\"existing accessory list unreadable; no changes saved\"}"); return;
+    }
+    JsonArray arr = stored["lights"].is<JsonArray>() ? stored["lights"].as<JsonArray>() : stored["lights"].to<JsonArray>();
+    for (JsonObject entry : requested["lights"].as<JsonArray>()) {
+      String id = entry["id"] | "";
+      String key = entry["key"] | "";
+      IPAddress ip;
+      if (key.length() != 16 || !ip.fromString(String(entry["ip"] | "")) || ip == IPAddress(0,0,0,0)) {
+        respond(422, "{\"error\":\"invalid local address or key; no changes saved\"}"); return;
+      }
+      bool found = false;
+      for (JsonVariant item : arr) if (String(item["id"] | "") == id) { item.set(entry); found = true; break; }
+      if (!found) arr.add(entry);
+    }
+    if (stored.overflowed()) { respond(507, "{\"error\":\"insufficient memory for safe merge\"}"); return; }
+    body = "";
+    serializeJson(stored, body);
+    if (!parseConfig(body, check, false) || check.size() != arr.size()) {
+      respond(422, "{\"error\":\"merged list invalid; no changes saved\"}"); return;
+    }
+  }
   // Never acknowledge an unsaved configuration. An NVS write failure previously
   // returned 200 and restarted, losing the requested devices.
-  if (check.empty()) {
+  if (check.empty() && !repair) {
     prefs.remove("kscfg");
   } else if (prefs.putBytes("kscfg", body.c_str(), body.length()) != body.length()) {
     respond(507, "{\"error\":\"could not save Keystone accessory list (NVS full or write failed)\"}");
@@ -1293,15 +1319,20 @@ static void handleKsLights() {
     for (size_t i = 0; i < lights.size() && i < fresh.size(); i++) {
       lights[i].ip = fresh[i].ip; lights[i].key = fresh[i].key; lights[i].ver = fresh[i].ver;
       lights[i].fails = 0;
+      lights[i].ok = false;
+      lights[i].lastPoll = 0;
     }
     xSemaphoreGive(stateLock);
     logEvent("Keystone updated its lights");
   } else {
     logEvent("Keystone changed the lights, restarting");
   }
-  respond(200, String("{\"ok\":true,\"restart\":") + (restart ? "true" : "false") + ",\"count\":" + String(check.size()) + "}");
+  respond(200, String("{\"ok\":true,\"restart\":") + (restart ? "true" : "false") + ",\"count\":" + String(check.size()) + ",\"updated\":" + String(updated) + "}");
   if (restart) { if (viaRelay) screen::pendingAction = 1; else { delay(800); ESP.restart(); } }
 }
+
+static void handleKsLights() { handleKsLightsImpl(false); }
+static void handleKsRepair() { handleKsLightsImpl(true); }
 
 static void handleRun() {
   if (!authorized()) { server.send(401, "application/json", "{\"error\":\"unauthorized\"}"); return; }
@@ -1390,6 +1421,7 @@ static void startNetworkServices() {
     server.on("/api/claim", HTTP_POST, handleClaim);
     server.on("/api/config", HTTP_POST, handleConfig);
     server.on("/api/ks/lights", HTTP_POST, handleKsLights);
+    server.on("/api/ks/repair", HTTP_POST, handleKsRepair);
     server.on("/api/tuya/seen", HTTP_GET, handleTuyaSeen);
     server.on("/api/run", HTTP_POST, handleRun);
     server.on("/api/bar/claim", HTTP_POST, handleBarClaim);
@@ -1413,6 +1445,7 @@ static void startNetworkServices() {
     serverUp = true;
     webBoundIP = currentIP;
     logEvent("API listening at " + currentIP.toString() + ":" + String(API_PORT));
+    tuyadisc::networkChanged();
   }
   // Do not call MDNS.end(): it would disrupt HomeSpan's working _hap._tcp
   // service. HomeSpan owns mDNS; we add our service only once.
@@ -1459,6 +1492,7 @@ static void netWatch() {
         serverUp = false;
         webRebinds++;
       }
+      tuyadisc::close();
       logEvent("Wi-Fi disconnected; local API will rebind after reassociation");
     }
   }

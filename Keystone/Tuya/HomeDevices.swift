@@ -205,6 +205,7 @@ final class HomeDevices: ObservableObject {
     @Published var devices: [HomeDevice] = AppGroup.read([HomeDevice].self, "home-devices.json") ?? []
     @Published var busy: String?
     @Published var message: String?
+    @Published private(set) var verifiedLAN: Set<String> = []
     @Published var syncFailure: String?  // Selections are local until the bridge acknowledges and verifies them.
     /// Actual Boolean states from Tuya's cloud; never infer power state from a
     /// successful command. These are transient and are not saved to disk.
@@ -279,7 +280,7 @@ final class HomeDevices: ObservableObject {
                     d.homeAsLight = old.homeAsLight
                     d.ranges = old.ranges; d.dpMap = old.dpMap
                     if d.localKey == nil { d.localKey = old.localKey }
-                    if d.localKey != old.localKey { d.version = nil }   // re-paired: the key changed
+                    if d.localKey != old.localKey { d.version = nil; verifiedLAN.remove(d.id) }   // re-paired: the key changed
                 }
                 merged.append(d)
             }
@@ -302,6 +303,10 @@ final class HomeDevices: ObservableObject {
                     if !e.1.isEmpty { merged[i].dpMap = e.1 }
                 }
             }
+            let freshIDs = Set(merged.map(\.id))
+            for var old in devices where old.inHome && !freshIDs.contains(old.id) {
+                old.online = false; verifiedLAN.remove(old.id); merged.append(old)
+            }
             devices = merged.sorted { ($0.isLight ? 0 : 1, $0.name) < ($1.isLight ? 0 : 1, $1.name) }
             cloudStates = Dictionary(uniqueKeysWithValues: rawDevices.compactMap { raw in
                 guard let id = raw["id"] as? String else { return nil }
@@ -316,18 +321,24 @@ final class HomeDevices: ObservableObject {
     /// Finds addresses on the Wi-Fi: known addresses first, then a scan of port 6668 matched by key.
     /// Addresses the bridge heard Tuya devices announce (firmware 1.11.1+): id -> (ip, protocol version).
     func bridgeHeard(_ link: BridgeLink, listen: Bool = false) async -> [String: (String, Double?)] {
-        guard let (code, data) = try? await Transport.send(link, method: "GET", path: listen ? "/api/tuya/seen?listen=1" : "/api/tuya/seen",
-                                                             headers: ["X-Device-Token": link.token], body: nil, timeout: 5),
-              code == 200, let obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else { return [:] }
+        guard let url = BridgeAPI.url(link.host, link.port, listen ? "/api/tuya/seen?listen=1" : "/api/tuya/seen") else { return [:] }
+        var request = URLRequest(url: url)
+        request.timeoutInterval = 5
+        request.cachePolicy = .reloadIgnoringLocalCacheData
+        request.setValue(link.token, forHTTPHeaderField: "X-Device-Token")
+        guard let (data, response) = try? await URLSession.shared.data(for: request),
+              (response as? HTTPURLResponse)?.statusCode == 200,
+              let obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else { return [:] }
         var out: [String: (String, Double?)] = [:]
         for d in obj["devices"] as? [[String: Any]] ?? [] {
-            if let id = d["id"] as? String, let ip = d["ip"] as? String { out[id] = (ip, (d["ver"] as? String).flatMap(Double.init)) }
+            if let id = d["id"] as? String, let ip = d["ip"] as? String, let age = d["ago"] as? Int, age <= 60 { out[id] = (ip, (d["ver"] as? String).flatMap(Double.init)) }
         }
         return out
     }
 
     func find(_ ids: [String]? = nil, link: BridgeLink = .stored) async {
-        let targets = devices.filter { (ids == nil || ids!.contains($0.id)) && !($0.localKey ?? "").isEmpty }
+        let targets = devices.filter { (ids == nil || ids!.contains($0.id)) && $0.online && ($0.localKey ?? "").utf8.count == 16 }
+        verifiedLAN.subtract(devices.filter { ids == nil || ids!.contains($0.id) }.map(\.id))
         guard !targets.isEmpty else { return }
         busy = "Asking the bridge which devices it has heard…"
         defer { busy = nil }
@@ -341,17 +352,19 @@ final class HomeDevices: ObservableObject {
             try? await Task.sleep(nanoseconds: 15_000_000_000)
             heard.merge(await bridgeHeard(link)) { _, new in new }
         }
+        busy = "Verifying device addresses and local keys…"
         for d in targets {
-            if let h = heard[d.id] { hits[d.id] = (h.0, h.1 ?? d.version ?? 3.3); left.removeAll { $0.id == d.id } }
-        }
-        guard !left.isEmpty, LocalScan.wifiAddress() != nil else { apply(hits, targets: targets, left: left); return }
-        busy = "Looking for devices on your Wi-Fi…"
-        for d in targets {
-            guard let h = d.host else { continue }
-            if let v = await Self.probe(d, host: h, versions: d.version.map { [$0] } ?? [3.3, 3.4, 3.5]) {
-                hits[d.id] = (h, v); left.removeAll { $0.id == d.id }
+            var candidates: [(String, Double?)] = []
+            if let h = heard[d.id] { candidates.append(h) }
+            if let h = d.host, !candidates.contains(where: { $0.0 == h }) { candidates.append((h, d.version)) }
+            for (host, preferred) in candidates {
+                let versions: [Double] = (preferred.map { [$0] } ?? []) + [3.3, 3.4, 3.5].filter { Optional($0) != preferred }
+                if let v = await Self.probe(d, host: host, versions: versions) {
+                    hits[d.id] = (host, v); left.removeAll { $0.id == d.id }; break
+                }
             }
         }
+        guard !left.isEmpty, LocalScan.wifiAddress() != nil else { apply(hits, targets: targets, left: left); return }
         if !left.isEmpty {
             let hosts = await LocalScan.openHosts { done in
                 Task { @MainActor in HomeDevices.shared.busy = "Scanning Wi-Fi… \(Int(Double(done) / 253 * 100))%" }
@@ -379,6 +392,7 @@ final class HomeDevices: ObservableObject {
     }
 
     private func apply(_ hits: [String: (String, Double)], targets: [HomeDevice], left: [HomeDevice]) {
+        verifiedLAN.formUnion(hits.keys)
         for i in devices.indices {
             if let h = hits[devices[i].id] { devices[i].host = h.0; devices[i].version = h.1 }
             // A missed discovery window is not proof that a working device moved.
@@ -425,6 +439,42 @@ final class HomeDevices: ObservableObject {
             return "\(d.name) can't go to Apple Home yet: \(why)"
         }
         return r
+    }
+
+    /// Merge verified configurations without removing offline or unselected accessories.
+    func repairLights(_ link: BridgeLink) async -> String {
+        let selected = devices.filter { $0.inHome && !$0.isPurifier }
+        let ready = selected.filter { verifiedLAN.contains($0.id) && $0.bridgeEntry() != nil }
+        let deferred = selected.filter { d in !ready.contains(where: { $0.id == d.id }) }.map(\.name)
+        let entries = ready.compactMap { $0.bridgeEntry() }
+        guard !entries.isEmpty else {
+            syncFailure = "No selected light or switch passed a local handshake. Existing accessories retained."
+            return syncFailure!
+        }
+        do {
+            let response = try await BridgeAPI.postLocal("/api/ks/repair", ["lights": entries], link, timeout: 20)
+            guard response["updated"] as? Int == entries.count else { throw BridgeError.message("Bridge did not acknowledge every update.") }
+            let wanted = Set(ready.map(\.id))
+            let lights = Set(ready.filter(\.exposeAsLight).map(\.id))
+            let restarting = response["restart"] as? Bool == true
+            for attempt in 0..<(restarting ? 18 : 5) {
+                if attempt > 0 || restarting { try? await Task.sleep(nanoseconds: 2_000_000_000) }
+                if let info = try? await BridgeAPI.info(host: link.host, port: link.port, timeout: 4) {
+                    let actual = Set((info.lights ?? []).filter { $0.ks == true }.map(\.id))
+                    let types = Set((info.lights ?? []).filter { $0.homeKind == "light" }.map(\.id))
+                    if wanted.isSubset(of: actual) && lights.isSubset(of: types) {
+                        syncFailure = nil
+                        let live = (info.lights ?? []).filter { wanted.contains($0.id) && $0.ok == true }.count
+                        let tail = deferred.isEmpty ? "" : " Deferred (unchanged): " + deferred.joined(separator: ", ") + "."
+                        return "Updated \(wanted.count) configurations; bridge reports \(live) responding.\(tail)"
+                    }
+                }
+            }
+            throw BridgeError.message("Configuration accepted but not confirmed after update.")
+        } catch {
+            syncFailure = "Local repair not confirmed: \(error.localizedDescription). Requires firmware 1.11.16 or newer."
+            return syncFailure!
+        }
     }
 
     /// Only claim a send after the local bridge has accepted the entire selection
@@ -491,14 +541,14 @@ extension HomeDevices {
             }
         }
         save()
-        let missing = devices.filter { $0.inHome && !$0.hasLocal }.map(\.id)
-        if !missing.isEmpty { await find(missing, link: link) }
-        let lightsResult = await push(link)
+        let selected = devices.filter { $0.inHome }.map(\.id)
+        await find(selected, link: link)
+        let lightsResult = await repairLights(link)
         let lightsFailure = syncFailure
         var purifierResult: String?
         var purifierFailure: String?
         if purifierTaken {
-            purifierResult = await pushPurifier(link)
+            purifierResult = await pushPurifier(link, requireVerified: true)
             purifierFailure = syncFailure
         }
         let failures = [lightsFailure, purifierFailure].compactMap { $0 }
@@ -513,9 +563,15 @@ extension HomeDevices {
 
     /// Sends the chosen purifier, or removes it from Home when none is chosen (that also removes one Exhale sent).
     @discardableResult
-    func pushPurifier(_ link: BridgeLink) async -> String {
+    func pushPurifier(_ link: BridgeLink, requireVerified: Bool = false) async -> String {
         var body: [String: Any] = ["utcOffset": TimeZone.current.secondsFromGMT()]
-        if let p = devices.first(where: { $0.isPurifier && $0.inHome }), let e = p.purifierEntry() { body["purifier"] = e }
+        if let p = devices.first(where: { $0.isPurifier && $0.inHome }) {
+            guard (!requireVerified || verifiedLAN.contains(p.id)), let e = p.purifierEntry() else {
+                syncFailure = "Purifier handshake or mapping not verified; existing purifier retained."
+                return syncFailure!
+            }
+            body["purifier"] = e
+        } else if requireVerified { return "No purifier selected; existing configuration retained." }
         do {
             let r = try await BridgeAPI.postLocal("/api/dev/config?app=exhale", body, link, timeout: 12)
             syncFailure = nil
