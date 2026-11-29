@@ -31,7 +31,7 @@
 #include "TuyaLan.h"
 #include "Display.h"
 
-#define FW_VERSION "1.11.16"
+#define FW_VERSION "1.11.17"
 #include <esp_system.h>
 #if __has_include("esp_bt.h")
 #include "esp_bt.h"
@@ -1229,22 +1229,37 @@ static void handleConfig() {
     if (enTV && tvSignature(host, n, ins) != tvHomeSig) restart = true;
   }
   if (!restart) {
-    // Same accessories: update addresses, keys and rules in place.
+    // Repeated Afterglow syncs must NOT erase TCP failure history or replace a
+    // freshly discovered DHCP address with the phone's stale saved IP. A real
+    // change of key/address/version does require a fresh authenticated poll.
+    bool changedConnections = false;
     xSemaphoreTake(stateLock, portMAX_DELAY);
     for (size_t i = 0; i < lights.size() && i < fresh.size(); i++) {
-      lights[i].ip = fresh[i].ip;
-      lights[i].key = fresh[i].key;
-      lights[i].ver = fresh[i].ver;
-      lights[i].briMin = fresh[i].briMin; lights[i].briMax = fresh[i].briMax;
-      lights[i].ctMin = fresh[i].ctMin; lights[i].ctMax = fresh[i].ctMax;
-      lights[i].colV1 = fresh[i].colV1;
-      lights[i].fails = 0;
+      Light &L = lights[i];
+      const tuyadisc::Seen *announcement = tuyadisc::find(L.id);
+      const bool heardRecently = announcement && announcement->ip.length() &&
+                                  millis() - announcement->at < 120000UL;
+      String preferredIP = heardRecently ? announcement->ip : fresh[i].ip;
+      if (!preferredIP.length()) preferredIP = L.ip;
+      const bool changed = L.ip != preferredIP || L.key != fresh[i].key ||
+                           L.ver != fresh[i].ver;
+      L.ip = preferredIP;
+      L.key = fresh[i].key;
+      L.ver = fresh[i].ver;
+      L.briMin = fresh[i].briMin; L.briMax = fresh[i].briMax;
+      L.ctMin = fresh[i].ctMin; L.ctMax = fresh[i].ctMax;
+      L.colV1 = fresh[i].colV1;
+      if (changed) {
+        L.fails = 0; L.lastPoll = 0;
+        L.ok = false; L.known = false;
+        changedConnections = true;
+      }
     }
     xSemaphoreGive(stateLock);
     std::vector<Light> scratch;
     parseConfig(body, scratch, true);
     sceneauto::loadAfterglow(body);
-    logEvent("Config updated");
+    if (changedConnections) logEvent("Device connection details changed; verifying LAN");
   } else {
     logEvent("Lights changed, restarting");
   }
