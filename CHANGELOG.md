@@ -1,5 +1,14 @@
 # Changelog
 
+## [build-124] - 2026-11-29
+
+## Verified changes since build-123
+
+- Keep Tuya cloud backup tiles visible even if bridge has stale local online status ([`08f94cba`](https://github.com/soum91/keystone/commit/08f94cba57f9d4a09cc5297aab696ebf483fae3f); `Keystone/Views/DashboardView.swift`)
+- Preserve fresh Tuya DHCP discovery and LAN failure counters across repeated Afterglow syncs (1.11.17) ([`9cad108d`](https://github.com/soum91/keystone/commit/9cad108d085b62fb21a4dba646dee5a31fe9b6c7); `Bridge/KeystoneBridge/KeystoneBridge.ino`)
+
+[Inspect exact code changes](https://github.com/soum91/keystone/compare/build-123...build-124)
+
 ## [build-123] - 2026-11-29
 
 ## Verified changes since build-119
