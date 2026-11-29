@@ -1,7 +1,7 @@
 import SwiftUI
 
 enum HomeCard: String, CaseIterable, Codable, Identifiable {
-    case scenes, climate, ac, camera, purifier, strip, tv, lights, bar, ir, activity
+    case scenes, climate, ac, camera, purifier, strip, tv, lights, tuyaCloud, bar, ir, activity
     var id: String { rawValue }
 
     var title: String {
@@ -14,6 +14,7 @@ enum HomeCard: String, CaseIterable, Codable, Identifiable {
         case .strip: return "Power strip"
         case .tv: return "TV"
         case .lights: return "Lights"
+        case .tuyaCloud: return "Tuya cloud devices"
         case .bar: return "Sound bar"
         case .ir: return "IR remotes"
         case .activity: return "Activity"
@@ -30,6 +31,7 @@ enum HomeCard: String, CaseIterable, Codable, Identifiable {
         case .strip: return "poweroutlet.strip"
         case .tv: return "tv"
         case .lights: return "lightbulb"
+        case .tuyaCloud: return "cloud"
         case .bar: return "hifispeaker"
         case .ir: return "dot.radiowaves.right"
         case .activity: return "list.bullet"
@@ -54,7 +56,14 @@ final class HomeLayout: ObservableObject {
     @Published var saved: Saved { didSet { persist() } }
 
     private init() {
-        if let d = UserDefaults.standard.data(forKey: "homeLayout"), let s = try? JSONDecoder().decode(Saved.self, from: d) {
+        if let d = UserDefaults.standard.data(forKey: "homeLayout"), var s = try? JSONDecoder().decode(Saved.self, from: d) {
+            // Existing dashboards have an explicit saved order. Insert the new
+            // cloud-control card just after Lights instead of hiding it below
+            // the lengthy Activity log; preserve all user ordering/hiding.
+            if !s.order.contains(.tuyaCloud) {
+                let insertAt = s.order.firstIndex(of: .lights).map { $0 + 1 } ?? s.order.count
+                s.order.insert(.tuyaCloud, at: insertAt)
+            }
             saved = s
         } else {
             saved = Saved()
@@ -119,7 +128,7 @@ struct HomeEditor: View {
                 } header: {
                     Text("Cards")
                 } footer: {
-                    Text("Drag to reorder, switch off to hide. New devices added to the bridge show up at the bottom.")
+                    Text("Drag to reorder and hide cards. Tuya cloud controls are separate from devices that respond through the bridge.")
                 }
 
                 if !lights.isEmpty {
