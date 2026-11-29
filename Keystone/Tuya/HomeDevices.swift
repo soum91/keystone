@@ -211,6 +211,37 @@ final class HomeDevices: ObservableObject {
     @Published private(set) var cloudStates: [String: [String: Bool]] = [:]
     @Published private(set) var cloudPending: Set<String> = []
     @Published private(set) var cloudMessage: [String: String] = [:]
+    @Published private(set) var cloudLastChecked: Date?
+    @Published private(set) var cloudRefreshError: String?
+    private var cloudRefreshing = false
+
+    /// Cloud state is a separate control path from the ESP32. Keep the Home
+    /// dashboard's buttons updated, but do not poll Tuya on every bridge tick.
+    func refreshCloudStates(_ token: TuyaToken, force: Bool = false) async {
+        guard !cloudRefreshing else { return }
+        if !force, let last = cloudLastChecked, Date().timeIntervalSince(last) < 60 { return }
+        cloudRefreshing = true
+        defer { cloudRefreshing = false }
+        do {
+            let raw = try await TuyaClient(token: TuyaToken.stored ?? token).allDevicesRaw()
+            var states: [String: [String: Bool]] = [:]
+            var online: [String: Bool] = [:]
+            for item in raw {
+                guard let id = item["id"] as? String else { continue }
+                states[id] = Self.booleanStatuses(item)
+                if let connected = item["online"] as? Bool { online[id] = connected }
+            }
+            cloudStates = states
+            for i in devices.indices {
+                if let connected = online[devices[i].id] { devices[i].online = connected }
+            }
+            cloudLastChecked = .now
+            cloudRefreshError = nil
+        } catch {
+            cloudRefreshError = "Tuya status refresh failed: \(error.localizedDescription)"
+            // Old values are still visible but are clearly marked as cached.
+        }
+    }
 
     private static func booleanStatuses(_ raw: [String: Any]) -> [String: Bool] {
         var out: [String: Bool] = [:]
@@ -252,6 +283,7 @@ final class HomeDevices: ObservableObject {
             }
             let states = Self.booleanStatuses(current)
             if !states.isEmpty { cloudStates[id] = states }
+            cloudLastChecked = .now
             if let actual = states[code], actual == on {
                 cloudMessage[key] = nil
             } else {
@@ -272,8 +304,32 @@ final class HomeDevices: ObservableObject {
         do {
             let rawDevices = try await client.allDevicesRaw()
             let fresh = rawDevices.compactMap(HomeDevice.parse).filter(\.supported)
+            // Re-pairing can rotate a Tuya local key even when its display name
+            // and IP stay the same. The home-device list sometimes omits local_key,
+            // so read the authenticated per-device detail rather than recycling
+            // cached keys indefinitely. Never replace a known key with a failed
+            // or empty cloud lookup.
+            let candidates = fresh.filter { d in
+                d.online && (d.localKey?.utf8.count != 16 ||
+                    devices.contains(where: { $0.id == d.id && ($0.inHome || $0.host != nil) }))
+            }
+            let freshKeys = await withTaskGroup(of: (String, String?).self,
+                                                returning: [String: String].self) { group in
+                for d in candidates {
+                    group.addTask {
+                        let key = try? await client.device(id: d.id)?.localKey
+                        return (d.id, key?.utf8.count == 16 ? key : nil)
+                    }
+                }
+                var result: [String: String] = [:]
+                for await (id, key) in group { if let key { result[id] = key } }
+                return result
+            }
             var merged: [HomeDevice] = []
             for var d in fresh {
+                if let verifiedCloudKey = freshKeys[d.id] {
+                    d.localKey = verifiedCloudKey
+                }
                 if let old = devices.first(where: { $0.id == d.id }) {
                     d.host = old.host; d.version = old.version; d.inHome = old.inHome
                     d.homeAsLight = old.homeAsLight
@@ -311,6 +367,8 @@ final class HomeDevices: ObservableObject {
                 guard let id = raw["id"] as? String else { return nil }
                 return (id, Self.booleanStatuses(raw))
             })
+            cloudLastChecked = .now
+            cloudRefreshError = nil
             save()
         } catch {
             message = error.localizedDescription
