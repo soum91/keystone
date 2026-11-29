@@ -140,7 +140,7 @@ struct HomeDevicesView: View {
         let mapped = channels.map { "\($0.name) = DP \($0.dp)" }.joined(separator: ", ")
         let address = device.host?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
         guard !address.isEmpty else {
-            surgeMessage = "Tuya reports \(channels.count) mapped switch(es), but Keystone has no confirmed local IP. Tap 'Look for them on Wi-Fi again' and retry. \(mapped)"
+            surgeMessage = "Tuya reports \(channels.count) mapped switch(es), but Keystone has no confirmed local IP. Tap 'Recover local device connections' and retry. \(mapped)"
             return
         }
         var liveDPs: [String: JSONValue] = [:]
@@ -297,12 +297,9 @@ struct HomeDevicesView: View {
             } else if d.inHome, let why = d.problem {
                 Text(why).font(.caption).foregroundStyle(Theme.bad)
             } else if d.inHome {
-                Text(model.syncFailure != nil
-                     ? "Selected, not confirmed on the bridge"
-                     : onBridge
-                        ? "Configured on bridge · \(d.host ?? "")"
-                        : "Selected on phone · bridge has not confirmed this device")
-                    .font(.caption).foregroundStyle(model.syncFailure != nil ? Theme.bad : .secondary)
+                let responding = d.isPurifier ? store.info?.purifier?.ok == true : store.info?.lights?.first(where: { $0.id == d.id })?.ok == true
+                Text(onBridge ? (responding ? "Bridge reports responding" : "Configured on bridge · not responding") : "Selected on phone · not confirmed on bridge")
+                    .font(.caption).foregroundStyle(onBridge && responding ? .secondary : Theme.bad)
             } else if onBridge {
                 Text("Already configured through \(d.isPurifier ? "Exhale" : "Afterglow")").font(.caption).foregroundStyle(.secondary)
             }

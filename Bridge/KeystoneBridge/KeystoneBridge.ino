@@ -1258,6 +1258,7 @@ static void handleConfig() {
 // Keystone's own list of lights and switches: {"lights":[...]} in Afterglow's format. Replaces the
 // previous Keystone list; Afterglow's lights stay. Restarts only if Home's accessory list changes.
 static void handleKsLightsImpl(bool repair) {
+  if (repair && viaRelay) { respond(403, "{\"error\":\"local repair requires LAN\"}"); return; }
   if (!screen::adminOK()) { respond(401, "{\"error\":\"unauthorized\"}"); return; }
   String body = reqBody();
   std::vector<Light> check;
@@ -1291,6 +1292,12 @@ static void handleKsLightsImpl(bool repair) {
       for (JsonVariant item : arr) if (String(item["id"] | "") == id) { item.set(entry); found = true; break; }
       if (!found) arr.add(entry);
     }
+    // Removal requires an explicit ID from the user-facing toggle, never omission.
+    for (JsonVariant rid : requested["remove"].as<JsonArray>()) {
+      String id = rid.as<String>();
+      if (!id.length()) continue;
+      for (size_t i = arr.size(); i > 0; --i) if (String(arr[i-1]["id"] | "") == id) arr.remove(i-1);
+    }
     if (stored.overflowed()) { respond(507, "{\"error\":\"insufficient memory for safe merge\"}"); return; }
     body = "";
     serializeJson(stored, body);
@@ -1317,10 +1324,10 @@ static void handleKsLightsImpl(bool repair) {
   if (!restart) {
     xSemaphoreTake(stateLock, portMAX_DELAY);
     for (size_t i = 0; i < lights.size() && i < fresh.size(); i++) {
+      bool changed = lights[i].ip != fresh[i].ip || lights[i].key != fresh[i].key || lights[i].ver != fresh[i].ver;
       lights[i].ip = fresh[i].ip; lights[i].key = fresh[i].key; lights[i].ver = fresh[i].ver;
-      lights[i].fails = 0;
-      lights[i].ok = false;
-      lights[i].lastPoll = 0;
+      if (changed) lights[i].ok = false;
+      if (changed || !lights[i].ok) { lights[i].fails = 0; lights[i].lastPoll = 0; }
     }
     xSemaphoreGive(stateLock);
     logEvent("Keystone updated its lights");

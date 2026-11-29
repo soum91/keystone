@@ -172,8 +172,7 @@ struct HomeDevice: Codable, Identifiable, Hashable {
         if (localKey ?? "").isEmpty { return "Tuya gives no local key for it, so only the cloud can control it (common for Matter devices: add those to Apple Home with their Matter code)." }
         if !isPurifier, powerCode == nil || dpID(for: powerCode!) == nil { return "Keystone can't find its on/off control." }
         if (host ?? "").isEmpty {
-            return isPurifier ? "Not heard on your Wi-Fi yet. Keep it on and powered; the bridge listens for it."
-                : "Sent, but the bridge hasn't heard it announce itself on your Wi-Fi yet. It picks the address up on its own when it does. If it never does, the device doesn't speak Tuya's local protocol (Matter-only devices don't)."
+            return "No local address yet. Keep the device powered and run local recovery. Missing announcements alone do not prove it is Matter-only."
         }
         return nil
     }
@@ -420,7 +419,8 @@ final class HomeDevices: ObservableObject {
         guard devices[i].inHome else {
             return "Saved. Enable this switch in Apple Home on this screen to publish the selected type."
         }
-        return await push(link)
+        await find([id], link: link)
+        return await repairLights(link, ids: [id])
     }
 
     /// Turns a device's Apple Home tile on or off, then sends the list to the bridge.
@@ -431,9 +431,11 @@ final class HomeDevices: ObservableObject {
             for j in devices.indices where j != i && devices[j].isPurifier { devices[j].inHome = false }
         }
         save()
-        if on && !devices[i].hasLocal { await find([id], link: link) }
+        if on { await find([id], link: link) }
         let r: String
-        if devices[i].isPurifier { r = await pushPurifier(link) } else { r = await push(link) }
+        if devices[i].isPurifier { r = await pushPurifier(link, requireVerified: on) }
+        else if on { r = await repairLights(link, ids: [id]) }
+        else { r = await repairLights(link, ids: [], remove: [id]) }
         if let failure = syncFailure { return failure }
         if on, let d = devices.first(where: { $0.id == id }), let why = d.problem {
             return "\(d.name) can't go to Apple Home yet: \(why)"
@@ -442,17 +444,17 @@ final class HomeDevices: ObservableObject {
     }
 
     /// Merge verified configurations without removing offline or unselected accessories.
-    func repairLights(_ link: BridgeLink) async -> String {
-        let selected = devices.filter { $0.inHome && !$0.isPurifier }
+    func repairLights(_ link: BridgeLink, ids: Set<String>? = nil, remove: [String] = []) async -> String {
+        let selected = devices.filter { $0.inHome && !$0.isPurifier && (ids == nil || ids!.contains($0.id)) }
         let ready = selected.filter { verifiedLAN.contains($0.id) && $0.bridgeEntry() != nil }
         let deferred = selected.filter { d in !ready.contains(where: { $0.id == d.id }) }.map(\.name)
         let entries = ready.compactMap { $0.bridgeEntry() }
-        guard !entries.isEmpty else {
+        guard !entries.isEmpty || !remove.isEmpty else {
             syncFailure = "No selected light or switch passed a local handshake. Existing accessories retained."
             return syncFailure!
         }
         do {
-            let response = try await BridgeAPI.postLocal("/api/ks/repair", ["lights": entries], link, timeout: 20)
+            let response = try await BridgeAPI.postLocal("/api/ks/repair", ["lights": entries, "remove": remove], link, timeout: 20)
             guard response["updated"] as? Int == entries.count else { throw BridgeError.message("Bridge did not acknowledge every update.") }
             let wanted = Set(ready.map(\.id))
             let lights = Set(ready.filter(\.exposeAsLight).map(\.id))
@@ -462,11 +464,11 @@ final class HomeDevices: ObservableObject {
                 if let info = try? await BridgeAPI.info(host: link.host, port: link.port, timeout: 4) {
                     let actual = Set((info.lights ?? []).filter { $0.ks == true }.map(\.id))
                     let types = Set((info.lights ?? []).filter { $0.homeKind == "light" }.map(\.id))
-                    if wanted.isSubset(of: actual) && lights.isSubset(of: types) {
+                    if wanted.isSubset(of: actual) && Set(remove).isDisjoint(with: actual) && lights.isSubset(of: types) {
                         syncFailure = nil
                         let live = (info.lights ?? []).filter { wanted.contains($0.id) && $0.ok == true }.count
                         let tail = deferred.isEmpty ? "" : " Deferred (unchanged): " + deferred.joined(separator: ", ") + "."
-                        return "Updated \(wanted.count) configurations; bridge reports \(live) responding.\(tail)"
+                        return "Updated \(wanted.count) configurations; removed \(remove.count) requested Keystone entries; bridge reports \(live) responding.\(tail)"
                     }
                 }
             }
