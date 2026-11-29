@@ -211,6 +211,65 @@ final class HomeDevices: ObservableObject {
     @Published private(set) var cloudStates: [String: [String: Bool]] = [:]
     @Published private(set) var cloudPending: Set<String> = []
     @Published private(set) var cloudMessage: [String: String] = [:]
+    @Published private(set) var localPending: Set<String> = []
+    @Published private(set) var localMessage: [String: String] = [:]
+
+    /// Drive devices directly over the local Wi-Fi without Tuya cloud, using
+    /// an authenticated Tuya LAN session. Never silently reroute a failed
+    /// local command through the cloud: the user controls that choice.
+    func localSwitch(_ id: String, code: String, on: Bool) async {
+        let channel = id + "/" + code
+        guard let device = devices.first(where: { $0.id == id }),
+              device.cloudControlChannels.contains(where: { $0.code == code }),
+              !localPending.contains(channel) else { return }
+        guard let host = device.host, !host.isEmpty,
+              let key = device.localKey, key.utf8.count == 16 else {
+            localMessage[channel] = "Local Wi-Fi unavailable: recover this device's IP and local key in Bridge → Devices in Apple Home."
+            return
+        }
+        // Strip outlet numbers must come from actual Tuya DP mappings. Do not
+        // guess DP 1 and accidentally toggle a master outlet instead.
+        if device.category == "pc" && device.dpMap.isEmpty {
+            localMessage[channel] = "Local outlet mapping isn't verified. Refresh Smart Life's DP mapping before using LAN controls."
+            return
+        }
+        guard let dp = device.dpID(for: code), Int(dp) != nil else {
+            localMessage[channel] = "No verified local data point for \(code). Cloud backup is separate."
+            return
+        }
+        localPending.insert(channel)
+        localMessage[channel] = nil
+        defer { localPending.remove(channel) }
+        let known = Array(Set(device.codeMap().keys).union([dp]))
+        let preferred = device.version ?? 3.3
+        let versions = [preferred] + [3.3, 3.4, 3.5].filter { $0 != preferred }
+        do {
+            let (link, _) = try await LocalLink.detect(
+                devId: device.id, host: host, localKey: key, knownDPs: known,
+                timeout: 1.8, versions: versions,
+                onDPS: { _ in }, onClose: { _ in })
+            do {
+                let echo = try await link.setConfirmed([dp: .bool(on)], timeout: 0.7)
+                // A command ACK isn't proof that the relay actually changed.
+                // Prefer an echoed boolean; otherwise query the current state.
+                let observed = echo?[dp]?.boolValue
+                let verified = observed == nil ? (try? await link.query()[dp]?.boolValue) : observed
+                await link.close()
+                if let confirmed = verified {
+                    cloudStates[id, default: [:]][code] = confirmed
+                    localMessage[channel] = confirmed == on ? "Confirmed directly over local Wi-Fi." :
+                        "Device replied locally but did not confirm the requested state."
+                } else {
+                    localMessage[channel] = "Sent directly over local Wi-Fi; device state not yet confirmed."
+                }
+            } catch {
+                await link.close()
+                throw error
+            }
+        } catch {
+            localMessage[channel] = "Local Wi-Fi failed at \(host):6668: \(error.localizedDescription). Cloud backup was not used."
+        }
+    }
     @Published private(set) var cloudLastChecked: Date?
     @Published private(set) var cloudRefreshError: String?
     private var cloudRefreshing = false
