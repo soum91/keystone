@@ -5,6 +5,7 @@ struct DashboardView: View {
     @State private var editing: KScene?
     @State private var editingHome = false
     @StateObject private var layout = HomeLayout.shared
+    @ObservedObject private var tuya = HomeDevices.shared
     @Environment(\.openURL) private var openURL
 
     var body: some View {
@@ -28,7 +29,15 @@ struct DashboardView: View {
                     }
                     .padding(16)
                 }
-                .refreshable { await store.refresh() }
+                .refreshable {
+                    await store.refresh()
+                    if let token = TuyaToken.stored { await tuya.refreshCloudStates(token, force: true) }
+                }
+            }
+            .task {
+                guard let token = TuyaToken.stored else { return }
+                if tuya.devices.isEmpty { await tuya.refresh(token) }
+                else { await tuya.refreshCloudStates(token) }
             }
             .navigationTitle(store.info?.displayName ?? "Bridge")
             .toolbar {
@@ -55,6 +64,7 @@ struct DashboardView: View {
             case .camera: return i.camera?.configured == true
             case .purifier: return i.purifier?.configured == true
             case .strip: return i.strip?.configured == true
+            case .tuyaCloud: return TuyaToken.stored != nil
             case .bar: return i.bar?.configured == true
             case .ir: return !(i.ir?.remotes ?? []).isEmpty
             default: return true
@@ -73,6 +83,7 @@ struct DashboardView: View {
         case .strip: if let s = i.strip { stripCard(s) }
         case .tv: tvCard(i)
         case .lights: lightsCard(i)
+        case .tuyaCloud: tuyaCloudCard(i)
         case .bar: barCard(i)
         case .ir: if let r = i.ir?.remotes { irCard(r) }
         case .activity: eventsCard(i)
@@ -419,6 +430,116 @@ struct DashboardView: View {
                 HomeDevicesView().environmentObject(store)
             } label: {
                 Label("Add lights, switches and plugs", systemImage: "plus.circle")
+                    .font(.caption)
+            }
+            .buttonStyle(.plain).foregroundStyle(Theme.yellow)
+        }
+        .card()
+    }
+
+    // Cloud fallback is an iPhone-side Tuya QR-login service, NOT an ESP32
+    // HomeKit accessory. Keep it available when a re-paired device stops
+    // answering TCP 6668; don't pretend cloud state came from the bridge.
+    private func cloudDevices(_ info: BridgeInfo) -> [HomeDevice] {
+        tuya.devices.filter { device in
+            (device.isLight || device.isSwitch) &&
+            !device.cloudControlChannels.isEmpty &&
+            !(info.lights ?? []).contains(where: { $0.id == device.id && $0.ok == true })
+        }
+    }
+
+    private func tuyaCloudCard(_ info: BridgeInfo) -> some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack {
+                CardTitle(text: "Cloud switches & lights", icon: "cloud")
+                Spacer()
+                Button {
+                    Task {
+                        if let token = TuyaToken.stored {
+                            if tuya.devices.isEmpty { await tuya.refresh(token) }
+                            else { await tuya.refreshCloudStates(token, force: true) }
+                        }
+                    }
+                } label: { Image(systemName: "arrow.clockwise") }
+                    .accessibilityLabel("Refresh Tuya cloud device state")
+                    .disabled(tuya.busy != nil)
+            }
+            Text("Tuya Smart controls independent of the bridge. Working local accessories stay in Lights above; these are fallback controls, not Apple Home accessories.")
+                .font(.caption2).foregroundStyle(.secondary)
+            if let last = tuya.cloudLastChecked {
+                Text("Cloud checked " + last.formatted(date: .omitted, time: .shortened))
+                    .font(.caption2).foregroundStyle(.secondary)
+            }
+            if let error = tuya.cloudRefreshError {
+                Text(error).font(.caption).foregroundStyle(Theme.bad)
+            }
+            let devices = cloudDevices(info)
+            if devices.isEmpty {
+                Text(tuya.busy ?? "No cloud-only devices found. Refresh Smart Life in Devices in Apple Home.")
+                    .font(.caption).foregroundStyle(.secondary)
+            }
+            ForEach(devices) { device in
+                VStack(alignment: .leading, spacing: 7) {
+                    HStack(spacing: 8) {
+                        Image(systemName: device.isLight || device.exposeAsLight ? "lightbulb" :
+                              device.category == "pc" || device.category == "cz" ? "powerplug" : "switch.2")
+                            .foregroundStyle(Theme.yellow)
+                        Text(device.name).font(.subheadline.weight(.medium)).lineLimit(2)
+                        Spacer()
+                        Text(device.online ? "Cloud" : "Offline")
+                            .font(.caption2).foregroundStyle(device.online ? .secondary : Theme.bad)
+                    }
+                    ForEach(device.cloudControlChannels.map(\.code), id: \.self) { code in
+                        let label = device.cloudControlChannels.first(where: { $0.code == code })?.name ?? code
+                        let key = device.id + "/" + code
+                        let state = tuya.cloudStates[device.id]?[code]
+                        HStack(spacing: 6) {
+                            Text(label).font(.caption).foregroundStyle(.secondary)
+                            Spacer()
+                            if tuya.cloudPending.contains(key) {
+                                ProgressView().controlSize(.small)
+                            } else if let on = state {
+                                Button(on ? "Turn off" : "Turn on") {
+                                    Task {
+                                        if let token = TuyaToken.stored {
+                                            await tuya.cloudSwitch(device.id, code: code, on: !on, token: token)
+                                        }
+                                    }
+                                }
+                                .buttonStyle(.bordered).tint(Theme.yellow)
+                                .disabled(!device.online || TuyaToken.stored == nil)
+                            } else {
+                                Button("On") {
+                                    Task {
+                                        if let token = TuyaToken.stored {
+                                            await tuya.cloudSwitch(device.id, code: code, on: true, token: token)
+                                        }
+                                    }
+                                }
+                                Button("Off") {
+                                    Task {
+                                        if let token = TuyaToken.stored {
+                                            await tuya.cloudSwitch(device.id, code: code, on: false, token: token)
+                                        }
+                                    }
+                                }
+                                .buttonStyle(.bordered).tint(Theme.yellow)
+                                .disabled(!device.online || TuyaToken.stored == nil)
+                            }
+                        }
+                        if let message = tuya.cloudMessage[key] {
+                            Text(message).font(.caption2).foregroundStyle(Theme.bad)
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
+                    }
+                }
+                .padding(.vertical, 5)
+                Divider().opacity(0.25)
+            }
+            NavigationLink {
+                HomeDevicesView().environmentObject(store)
+            } label: {
+                Label("Manage Smart Life devices", systemImage: "slider.horizontal.3")
                     .font(.caption)
             }
             .buttonStyle(.plain).foregroundStyle(Theme.yellow)
