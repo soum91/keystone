@@ -1,5 +1,13 @@
 # Changelog
 
+## [build-117] - 2026-11-29
+
+## Verified changes since build-116
+
+- Add physical BOOT hold-and-release Wi-Fi recovery without clearing pairings (firmware 1.11.15) ([`4be6fd69`](https://github.com/soum91/keystone/commit/4be6fd692484ef0fefa68eea0c0f7c6799867939); `Bridge/KeystoneBridge/KeystoneBridge.ino`, `Bridge/KeystoneBridge/Screen.h`, `Bridge/README.md`, and 1 more)
+
+[Inspect exact code changes](https://github.com/soum91/keystone/compare/build-116...build-117)
+
 ## [build-116] - 2026-11-27
 
 ## Verified changes since build-108
