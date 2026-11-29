@@ -20,6 +20,15 @@
       "screenshotURLs": [],
       "versions": [
         {
+          "version": "1.0.119",
+          "buildVersion": "119",
+          "date": "2026-11-29T20:59:40Z",
+          "localizedDescription": "- Make individual accessory updates independent and distinguish bridge response from cloud control (60d4038)\n- Repair verified Tuya configurations independently and rediscover after Wi-Fi changes (1.11.16) (a0b9752)\n- docs: record factual changes for firmware-build-191 [skip ci] (00025c5)\n- docs: record factual changes for build-117 [skip ci] (9b3a1b8)\n- Retain OLED Wi-Fi join and wrong-password feedback during physical recovery (832af81)",
+          "downloadURL": "https://github.com/soum91/keystone/releases/download/build-119/Keystone-1.0.119-build-119.ipa",
+          "size": 2377618,
+          "minOSVersion": "17.0"
+        },
+        {
           "version": "1.0.117",
           "buildVersion": "117",
           "date": "2026-11-29T19:57:06Z",
@@ -234,22 +243,13 @@
           "downloadURL": "https://github.com/soum91/keystone/releases/download/build-57/Keystone-1.0.0-build-57.ipa",
           "size": 1998471,
           "minOSVersion": "17.0"
-        },
-        {
-          "version": "1.0.0.56",
-          "buildVersion": "56",
-          "date": "2026-11-18T18:43:07Z",
-          "localizedDescription": "- Fix build: rename download status variable (80e6c1c)\n- Keystone: re-check GitHub before every firmware update; clear errors for stale links (8acd472)\n- docs: record factual changes for build-54 [skip ci] (d3cf62c)\n- docs: record factual changes for firmware-build-154 [skip ci] (146bc03)",
-          "downloadURL": "https://github.com/soum91/keystone/releases/download/build-56/Keystone-1.0.0-build-56.ipa",
-          "size": 1998722,
-          "minOSVersion": "17.0"
         }
       ],
-      "version": "1.0.117",
-      "versionDate": "2026-11-29T19:57:06Z",
-      "versionDescription": "- Add physical BOOT hold-and-release Wi-Fi recovery without clearing pairings (firmware 1.11.15) (4be6fd6)\n- docs: record factual changes for build-116 [skip ci] (1b85e44)",
-      "downloadURL": "https://github.com/soum91/keystone/releases/download/build-117/Keystone-1.0.117-build-117.ipa",
-      "size": 2371235,
+      "version": "1.0.119",
+      "versionDate": "2026-11-29T20:59:40Z",
+      "versionDescription": "- Make individual accessory updates independent and distinguish bridge response from cloud control (60d4038)\n- Repair verified Tuya configurations independently and rediscover after Wi-Fi changes (1.11.16) (a0b9752)\n- docs: record factual changes for firmware-build-191 [skip ci] (00025c5)\n- docs: record factual changes for build-117 [skip ci] (9b3a1b8)\n- Retain OLED Wi-Fi join and wrong-password feedback during physical recovery (832af81)",
+      "downloadURL": "https://github.com/soum91/keystone/releases/download/build-119/Keystone-1.0.119-build-119.ipa",
+      "size": 2377618,
       "appPermissions": {}
     },
     {
