@@ -1,5 +1,17 @@
 # Changelog
 
+## [firmware-build-194] - 2026-11-29
+
+## Verified changes since firmware-build-193
+
+- Preserve fresh Tuya DHCP discovery and LAN failure counters across repeated Afterglow syncs (1.11.17) ([`9cad108d`](https://github.com/soum91/keystone/commit/9cad108d085b62fb21a4dba646dee5a31fe9b6c7); `Bridge/KeystoneBridge/KeystoneBridge.ino`)
+- Use tuple-safe mapping for cloud switch channel identifiers in Keystone Home ([`473c6577`](https://github.com/soum91/keystone/commit/473c6577980e3c9d25d0c0d97f6478a10aca9472); `Keystone/Views/DashboardView.swift`)
+- Add actual Tuya cloud light, outlet, and wall switch controls to customizable Keystone Home dashboard ([`b2fe8db9`](https://github.com/soum91/keystone/commit/b2fe8db91ecf3553ee3551067aa064445551fd39); `Keystone/Views/DashboardView.swift`)
+- Add configurable Tuya cloud device Home card and preserve existing layout order ([`f75185e5`](https://github.com/soum91/keystone/commit/f75185e59bd4dfaaad8dd81b1843170bd7a25dc7); `Keystone/Views/HomeEditor.swift`)
+- Refresh rotated Tuya local keys from device details and maintain separate cloud status for Home controls ([`47be8ad8`](https://github.com/soum91/keystone/commit/47be8ad84250df6d1a240374f5c8fccccfb11d5b); `Keystone/Tuya/HomeDevices.swift`)
+
+[Inspect exact code changes](https://github.com/soum91/keystone/compare/firmware-build-193...firmware-build-194)
+
 ## [build-124] - 2026-11-29
 
 ## Verified changes since build-123
