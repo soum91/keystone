@@ -20,6 +20,15 @@
       "screenshotURLs": [],
       "versions": [
         {
+          "version": "1.0.127",
+          "buildVersion": "127",
+          "date": "2026-11-29T21:53:23Z",
+          "localizedDescription": "- Prioritize explicit LAN controls on Home tiles and put Tuya cloud behind manual backup menu (dba7cf7)\n- Add authenticated Tuya local-first power controls with state confirmation and no implicit cloud fallback (a4aec96)\n- Accept STATUS replies to Tuya 3.3 LAN queries instead of incorrectly timing out (d744cfb)\n- docs: record factual changes for firmware-build-194 [skip ci] (3ac4f8d)\n- docs: record factual changes for build-124 [skip ci] (a7a5bbe)\n- docs: record factual changes for build-123 [skip ci] (b164b4c)",
+          "downloadURL": "https://github.com/soum91/keystone/releases/download/build-127/Keystone-1.0.127-build-127.ipa",
+          "size": 2441138,
+          "minOSVersion": "17.0"
+        },
+        {
           "version": "1.0.124",
           "buildVersion": "124",
           "date": "2026-11-29T21:47:10Z",
@@ -234,22 +243,13 @@
           "downloadURL": "https://github.com/soum91/keystone/releases/download/build-60/Keystone-1.0.0-build-60.ipa",
           "size": 2019345,
           "minOSVersion": "17.0"
-        },
-        {
-          "version": "1.0.0.59",
-          "buildVersion": "59",
-          "date": "2026-11-21T18:34:49Z",
-          "localizedDescription": "- Fix Apple Home accessory sending: LAN-only acknowledgement, verify applied device list, prevent false success (fe3f123)\n- docs: record factual changes for firmware-build-156 [skip ci] (b2d5a39)\n- docs: record factual changes for build-58 [skip ci] (11a941b)",
-          "downloadURL": "https://github.com/soum91/keystone/releases/download/build-59/Keystone-1.0.0-build-59.ipa",
-          "size": 2017382,
-          "minOSVersion": "17.0"
         }
       ],
-      "version": "1.0.124",
-      "versionDate": "2026-11-29T21:47:10Z",
-      "versionDescription": "- Keep Tuya cloud backup tiles visible even if bridge has stale local online status (08f94cb)\n- Preserve fresh Tuya DHCP discovery and LAN failure counters across repeated Afterglow syncs (1.11.17) (9cad108)",
-      "downloadURL": "https://github.com/soum91/keystone/releases/download/build-124/Keystone-1.0.124-build-124.ipa",
-      "size": 2426115,
+      "version": "1.0.127",
+      "versionDate": "2026-11-29T21:53:23Z",
+      "versionDescription": "- Prioritize explicit LAN controls on Home tiles and put Tuya cloud behind manual backup menu (dba7cf7)\n- Add authenticated Tuya local-first power controls with state confirmation and no implicit cloud fallback (a4aec96)\n- Accept STATUS replies to Tuya 3.3 LAN queries instead of incorrectly timing out (d744cfb)\n- docs: record factual changes for firmware-build-194 [skip ci] (3ac4f8d)\n- docs: record factual changes for build-124 [skip ci] (a7a5bbe)\n- docs: record factual changes for build-123 [skip ci] (b164b4c)",
+      "downloadURL": "https://github.com/soum91/keystone/releases/download/build-127/Keystone-1.0.127-build-127.ipa",
+      "size": 2441138,
       "appPermissions": {}
     },
     {
