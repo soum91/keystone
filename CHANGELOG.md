@@ -1,5 +1,14 @@
 # Changelog
 
+## [firmware-build-193] - 2026-11-29
+
+## Verified changes since firmware-build-191
+
+- Make individual accessory updates independent and distinguish bridge response from cloud control ([`60d40381`](https://github.com/soum91/keystone/commit/60d403814c4a6f3d74f4a650821ed390f314a16a); `Bridge/KeystoneBridge/KeystoneBridge.ino`, `Keystone/Tuya/HomeDevices.swift`, `Keystone/Views/HomeDevicesView.swift`)
+- Repair verified Tuya configurations independently and rediscover after Wi-Fi changes (1.11.16) ([`a0b97522`](https://github.com/soum91/keystone/commit/a0b97522d266dd6a497845f93e0bd6b437cfd3e1); `Bridge/KeystoneBridge/KeystoneBridge.ino`, `Bridge/KeystoneBridge/TuyaDiscover.h`, `Bridge/README.md`, and 2 more)
+
+[Inspect exact code changes](https://github.com/soum91/keystone/compare/firmware-build-191...firmware-build-193)
+
 ## [build-119] - 2026-11-29
 
 ## Verified changes since build-117
