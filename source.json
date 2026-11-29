@@ -20,6 +20,15 @@
       "screenshotURLs": [],
       "versions": [
         {
+          "version": "1.0.123",
+          "buildVersion": "123",
+          "date": "2026-11-29T21:44:48Z",
+          "localizedDescription": "- Use tuple-safe mapping for cloud switch channel identifiers in Keystone Home (473c657)\n- Add actual Tuya cloud light, outlet, and wall switch controls to customizable Keystone Home dashboard (b2fe8db)\n- Add configurable Tuya cloud device Home card and preserve existing layout order (f75185e)\n- Refresh rotated Tuya local keys from device details and maintain separate cloud status for Home controls (47be8ad)\n- docs: record factual changes for firmware-build-193 [skip ci] (c30df93)\n- docs: record factual changes for build-119 [skip ci] (68a9878)",
+          "downloadURL": "https://github.com/soum91/keystone/releases/download/build-123/Keystone-1.0.123-build-123.ipa",
+          "size": 2422354,
+          "minOSVersion": "17.0"
+        },
+        {
           "version": "1.0.119",
           "buildVersion": "119",
           "date": "2026-11-29T20:59:40Z",
@@ -234,22 +243,13 @@
           "downloadURL": "https://github.com/soum91/keystone/releases/download/build-58/Keystone-1.0.0-build-58.ipa",
           "size": 2009232,
           "minOSVersion": "17.0"
-        },
-        {
-          "version": "1.0.0.57",
-          "buildVersion": "57",
-          "date": "2026-11-21T00:21:27Z",
-          "localizedDescription": "- Bridge 1.11.4: recover memory for Govee, accept Tuya STATUS, fix relay response race (9368395)\n- docs: record factual changes for build-56 [skip ci] (de6edf4)",
-          "downloadURL": "https://github.com/soum91/keystone/releases/download/build-57/Keystone-1.0.0-build-57.ipa",
-          "size": 1998471,
-          "minOSVersion": "17.0"
         }
       ],
-      "version": "1.0.119",
-      "versionDate": "2026-11-29T20:59:40Z",
-      "versionDescription": "- Make individual accessory updates independent and distinguish bridge response from cloud control (60d4038)\n- Repair verified Tuya configurations independently and rediscover after Wi-Fi changes (1.11.16) (a0b9752)\n- docs: record factual changes for firmware-build-191 [skip ci] (00025c5)\n- docs: record factual changes for build-117 [skip ci] (9b3a1b8)\n- Retain OLED Wi-Fi join and wrong-password feedback during physical recovery (832af81)",
-      "downloadURL": "https://github.com/soum91/keystone/releases/download/build-119/Keystone-1.0.119-build-119.ipa",
-      "size": 2377618,
+      "version": "1.0.123",
+      "versionDate": "2026-11-29T21:44:48Z",
+      "versionDescription": "- Use tuple-safe mapping for cloud switch channel identifiers in Keystone Home (473c657)\n- Add actual Tuya cloud light, outlet, and wall switch controls to customizable Keystone Home dashboard (b2fe8db)\n- Add configurable Tuya cloud device Home card and preserve existing layout order (f75185e)\n- Refresh rotated Tuya local keys from device details and maintain separate cloud status for Home controls (47be8ad)\n- docs: record factual changes for firmware-build-193 [skip ci] (c30df93)\n- docs: record factual changes for build-119 [skip ci] (68a9878)",
+      "downloadURL": "https://github.com/soum91/keystone/releases/download/build-123/Keystone-1.0.123-build-123.ipa",
+      "size": 2422354,
       "appPermissions": {}
     },
     {
