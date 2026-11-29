@@ -20,6 +20,15 @@
       "screenshotURLs": [],
       "versions": [
         {
+          "version": "1.0.117",
+          "buildVersion": "117",
+          "date": "2026-11-29T19:57:06Z",
+          "localizedDescription": "- Add physical BOOT hold-and-release Wi-Fi recovery without clearing pairings (firmware 1.11.15) (4be6fd6)\n- docs: record factual changes for build-116 [skip ci] (1b85e44)",
+          "downloadURL": "https://github.com/soum91/keystone/releases/download/build-117/Keystone-1.0.117-build-117.ipa",
+          "size": 2371235,
+          "minOSVersion": "17.0"
+        },
+        {
           "version": "1.0.116",
           "buildVersion": "116",
           "date": "2026-11-27T06:07:01Z",
@@ -234,22 +243,13 @@
           "downloadURL": "https://github.com/soum91/keystone/releases/download/build-56/Keystone-1.0.0-build-56.ipa",
           "size": 1998722,
           "minOSVersion": "17.0"
-        },
-        {
-          "version": "1.0.0.54",
-          "buildVersion": "54",
-          "date": "2026-11-18T17:17:29Z",
-          "localizedDescription": "- Bridge 1.11.3: listen for Tuya announcements only in short windows (fixes updates timing out and a sluggish bridge on 1.11.1) (e2b71f2)\n- docs: record factual changes for firmware-build-153 [skip ci] (1b99314)\n- docs: record factual changes for build-53 [skip ci] (cfecf64)",
-          "downloadURL": "https://github.com/soum91/keystone/releases/download/build-54/Keystone-1.0.0-build-54.ipa",
-          "size": 1996046,
-          "minOSVersion": "17.0"
         }
       ],
-      "version": "1.0.116",
-      "versionDate": "2026-11-27T06:07:01Z",
-      "versionDescription": "- Prevent late OTA transfer callbacks from overwriting verified reboot and retry state (b4d8451)\n- Read retained OTA binary after download delegate callback completes (2dfee54)\n- Retain OTA download file before URLSession download delegate returns (97eb836)\n- Show live overall OTA progress, download and upload bars in Keystone Bridge firmware section (8b1f444)\n- Add overall OTA progress bars for real transfer bytes and explicitly indeterminate remote updates (7522e03)\n- Report true download/upload bytes and milestone-weighted OTA progress using URLSession delegates (859084f)\n- Publish overall OTA milestone progress and show indeterminate status for remote updates (948146a)\n- Model milestone-weighted overall OTA progress with real URLSession download/upload byte observers (19c6ae3)\n- docs: record factual changes for firmware-build-189 [skip ci] (76396e5)\n- docs: record factual changes for build-108 [skip ci] (d87c642)",
-      "downloadURL": "https://github.com/soum91/keystone/releases/download/build-116/Keystone-1.0.116-build-116.ipa",
-      "size": 2371149,
+      "version": "1.0.117",
+      "versionDate": "2026-11-29T19:57:06Z",
+      "versionDescription": "- Add physical BOOT hold-and-release Wi-Fi recovery without clearing pairings (firmware 1.11.15) (4be6fd6)\n- docs: record factual changes for build-116 [skip ci] (1b85e44)",
+      "downloadURL": "https://github.com/soum91/keystone/releases/download/build-117/Keystone-1.0.117-build-117.ipa",
+      "size": 2371235,
       "appPermissions": {}
     },
     {
