@@ -1,5 +1,17 @@
 # Changelog
 
+## [firmware-build-195] - 2026-12-03
+
+## Verified changes since firmware-build-194
+
+- Keystone firmware 1.11.18: verify native HomePod LightBulb command outcomes ([`17925841`](https://github.com/soum91/keystone/commit/17925841dfc57625aa6b0b25a6f425181641d489); `Bridge/KeystoneBridge/KeystoneBridge.ino`)
+- Prioritize explicit LAN controls on Home tiles and put Tuya cloud behind manual backup menu ([`dba7cf7b`](https://github.com/soum91/keystone/commit/dba7cf7b06396f379700c3507d6672c70fa8e497); `Keystone/Views/DashboardView.swift`)
+- Add authenticated Tuya local-first power controls with state confirmation and no implicit cloud fallback ([`a4aec964`](https://github.com/soum91/keystone/commit/a4aec964b1acbb1b66840581913664d2ba0464df); `Keystone/Tuya/HomeDevices.swift`)
+- Accept STATUS replies to Tuya 3.3 LAN queries instead of incorrectly timing out ([`d744cfbc`](https://github.com/soum91/keystone/commit/d744cfbca453a0bdbd4a736771f62e46c91879ad); `Keystone/Tuya/TuyaLocal.swift`)
+- Keep Tuya cloud backup tiles visible even if bridge has stale local online status ([`08f94cba`](https://github.com/soum91/keystone/commit/08f94cba57f9d4a09cc5297aab696ebf483fae3f); `Keystone/Views/DashboardView.swift`)
+
+[Inspect exact code changes](https://github.com/soum91/keystone/compare/firmware-build-194...firmware-build-195)
+
 ## [build-127] - 2026-11-29
 
 ## Verified changes since build-124
