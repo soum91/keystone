@@ -31,7 +31,7 @@
 #include "TuyaLan.h"
 #include "Display.h"
 
-#define FW_VERSION "1.11.17"
+#define FW_VERSION "1.11.18"
 #include <esp_system.h>
 #if __has_include("esp_bt.h")
 #include "esp_bt.h"
@@ -382,12 +382,10 @@ struct AGLight : Service::LightBulb {
       else if (L.bri.length()) d[L.bri] = L.briMin + (int)((L.briMax - L.briMin) * v);
     }
 
+    // HomeSpan calls this before the network worker has spoken to Tuya.
+    // Do not overwrite the *observed physical state* with an unconfirmed
+    // HomeKit request. The worker updates it after a valid LAN response.
     xSemaphoreTake(stateLock, portMAX_DELAY);
-    L.on = wantOn;
-    if (level) L.pct = level->getNewVal();
-    if (temp && tempChange) L.mired = temp->getNewVal();
-    if (colourChange) { L.hue = h; L.sat = s; }
-    L.colourMode = colourMode;
     L.lastSent = millis();
     xSemaphoreGive(stateLock);
 
@@ -428,7 +426,7 @@ struct AGRelay : Service::Switch {
     bool wantOn = power->getNewVal();
     String body = String("{\"") + L.sw + "\":" + (wantOn ? "true" : "false") + "}";
     xSemaphoreTake(stateLock, portMAX_DELAY);
-    L.on = wantOn;
+    // A queued HomePod command is not a confirmed physical change.
     L.lastSent = millis();
     xSemaphoreGive(stateLock);
     enqueue(Cmd{idx, body, true, !wantOn, wantOn});
@@ -1060,13 +1058,18 @@ static bool sendCmd(const Cmd &c) {
     L.fails = 0;
   } else {
     L.fails++;
-    if (L.fails >= 3) L.ok = false;
+    L.ok = false;
+    // Release the HomeKit reconciliation hold immediately after failure so
+    // its visible On characteristic can return to the last confirmed state.
+    L.lastSent = 0;
+    L.lastPoll = 0;
   }
   xSemaphoreGive(stateLock);
   if (ok) handleEcho(c.idx, echo);
-  else logEvent(L.name + ": " + conn.lastError);
-  if (c.manual && c.powerOff) noteManualOff(c.idx);
-  if (c.manual && c.powerOn && !before) noteManualOn(c.idx);
+  else logEvent(L.name + ": Home/Siri LAN command unconfirmed: " + conn.lastError);
+  // Do not run manual-light automation after a failed physical command.
+  if (ok && c.manual && c.powerOff) noteManualOff(c.idx);
+  if (ok && c.manual && c.powerOn && !before) noteManualOn(c.idx);
   return ok;
 }
 
