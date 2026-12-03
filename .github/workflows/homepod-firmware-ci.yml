@@ -1,0 +1,24 @@
+name: HomePod firmware integration CI
+on:
+  push:
+    branches: [feature/homepod-light-ack-20261203]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  compile:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: arduino/setup-arduino-cli@v2
+      - name: Install pinned ESP32 core and firmware libraries
+        env:
+          ESP_URL: https://espressif.github.io/arduino-esp32/package_esp32_index.json
+        run: |
+          arduino-cli core update-index --additional-urls "$ESP_URL"
+          arduino-cli core install esp32:esp32@3.3.12 --additional-urls "$ESP_URL"
+          arduino-cli lib update-index
+          arduino-cli lib install "HomeSpan" "ArduinoJson" "U8g2" "NimBLE-Arduino@2.5.1" "PubSubClient"
+      - name: Compile for actual ESP32 WROOM hardware
+        run: |
+          arduino-cli compile --fqbn 'esp32:esp32:esp32:PartitionScheme=min_spiffs,FlashSize=8M' --build-property 'compiler.cpp.extra_flags=-DFW_BUILD=198 -DCONFIG_BT_NIMBLE_ROLE_PERIPHERAL_DISABLED -DCONFIG_BT_NIMBLE_ROLE_BROADCASTER_DISABLED -DCONFIG_BT_NIMBLE_ROLE_CENTRAL_DISABLED' --build-property 'compiler.c.extra_flags=-DCONFIG_BT_NIMBLE_ROLE_PERIPHERAL_DISABLED -DCONFIG_BT_NIMBLE_ROLE_BROADCASTER_DISABLED -DCONFIG_BT_NIMBLE_ROLE_CENTRAL_DISABLED' --build-property 'upload.maximum_size=4063232' Bridge/KeystoneBridge
