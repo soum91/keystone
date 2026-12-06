@@ -1,0 +1,30 @@
+name: Bridge memory safety integration CI
+on:
+  push:
+    branches: [fix/esp32-heap-relay-crash-20261206]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  compile:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: arduino/setup-arduino-cli@v2
+      - name: Install production ESP32 compiler and libraries
+        env:
+          ESP_URL: https://espressif.github.io/arduino-esp32/package_esp32_index.json
+        run: |
+          arduino-cli core update-index --additional-urls "$ESP_URL"
+          arduino-cli core install esp32:esp32@3.3.12 --additional-urls "$ESP_URL"
+          arduino-cli lib update-index
+          arduino-cli lib install "HomeSpan" "ArduinoJson" "U8g2" "NimBLE-Arduino@2.5.1" "PubSubClient"
+      - name: Build settings-preserving WROOM-32 firmware
+        shell: bash
+        run: |
+          set -o pipefail
+          NIMBLE_FLAGS="-DCONFIG_BT_NIMBLE_ROLE_PERIPHERAL_DISABLED -DCONFIG_BT_NIMBLE_ROLE_BROADCASTER_DISABLED -DCONFIG_BT_NIMBLE_ROLE_CENTRAL_DISABLED"
+          arduino-cli compile --fqbn "esp32:esp32:esp32:PartitionScheme=min_spiffs,FlashSize=8M" --build-property "compiler.cpp.extra_flags=-DFW_BUILD=196 $NIMBLE_FLAGS" --build-property "compiler.c.extra_flags=$NIMBLE_FLAGS" --build-property "upload.maximum_size=4063232" Bridge/KeystoneBridge 2>&1 | tee compile.log
+      - name: Show compiler errors
+        if: failure()
+        run: grep -n -C 4 "error:" compile.log | tail -n 120 || true
