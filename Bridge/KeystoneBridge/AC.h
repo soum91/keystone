@@ -80,7 +80,7 @@ struct State {
   int fan = 0;
   bool turboSupported = false;
   bool turboActive = false, turboArmed = false;
-  bool turboSeenOn = false;
+  bool turboSeenOn = false, turboStartup = false;
   int turboMode = -1;
   uint32_t polledAt = 0;
   String error;
@@ -319,17 +319,26 @@ static bool poll() {
     st.indoorC = in == -999 ? NAN : toC(in, st.fahrenheit);
     st.fan = num("t_fan_speed", 0);
     st.turboSupported = !s["t_super"].isNull();
-    if (st.turboActive && st.turboSupported) {
-      if (num("t_super", 0) == 1) st.turboSeenOn = true;
-      else if (st.turboSeenOn) {
+    if (st.turboSupported) {
+      const bool reportedTurbo = num("t_super", 0) == 1;
+      if (reportedTurbo && st.on && cfg.autoOn && !st.turboActive) {
+        // Manual Turbo from the app, remote or AC panel follows the same Smart threshold.
+        st.turboActive = true;
+        st.turboStartup = false;
+        st.turboMode = st.mode;
+        st.turboSeenOn = true;
+      } else if (st.turboActive && reportedTurbo) {
+        st.turboSeenOn = true;
+      } else if (st.turboActive && st.turboSeenOn) {
         // A user switched Turbo off outside the bridge. Respect that override.
         st.turboActive = false;
+        st.turboStartup = false;
         st.turboArmed = false;
         st.turboMode = -1;
       }
     }
     if (wasKnown && !wasOn && st.on && cfg.autoOn) st.turboArmed = true;
-    if (!st.on) { st.turboArmed = false; st.turboActive = false; st.turboSeenOn = false; st.turboMode = -1; }
+    if (!st.on) { st.turboArmed = false; st.turboActive = false; st.turboSeenOn = false; st.turboStartup = false; st.turboMode = -1; }
     st.known = true;
     st.polledAt = millis();
     st.error = "";
@@ -373,8 +382,9 @@ static void runAuto(bool userAction) {
   float room = roomC();
   float roomU = isnan(room) ? NAN : (f ? room * 9 / 5 + 32 : room);
   int wanted = inSmart ? st.mode : 2;
-  if (!isnan(roomU)) {
-    if (roomU >= set + band) wanted = 2;
+  if (isfinite(roomU)) {
+    if (st.turboArmed && roomU != set) wanted = roomU > set ? 2 : idleMode;
+    else if (roomU >= set + band) wanted = 2;
     else if (roomU <= set - band) wanted = idleMode;
     else if (!inSmart) wanted = roomU >= set ? 2 : idleMode;
   }
@@ -382,7 +392,7 @@ static void runAuto(bool userAction) {
   int newMode = -1;
   uint32_t now = millis();
   if (wanted != st.mode) {
-    if (userAction || !inSmart) newMode = wanted;
+    if (userAction || !inSmart || (st.turboArmed && isfinite(roomU))) newMode = wanted;
     else {
       if (st.pendingMode != wanted) { st.pendingMode = wanted; st.pendingSince = now; }
       bool held = now - st.pendingSince >= 5UL * 60UL * 1000UL;
@@ -398,16 +408,16 @@ static void runAuto(bool userAction) {
   // fresh Auto activation or power-on, and never restart it on subsequent polls.
   bool tryStartup = st.turboArmed && isfinite(room);
   bool startTurbo = tryStartup && st.turboSupported &&
-      ((finalMode == 2 && room - cfg.setpoint >= 5.0f) ||
-       (finalMode == 1 && cfg.setpoint - room >= 5.0f));
-  bool stopTurbo = st.turboActive && isfinite(room) &&
-      ((st.turboMode == 2 && room <= cfg.setpoint) ||
-       (st.turboMode == 1 && room >= cfg.setpoint) ||
-       (st.turboMode >= 0 && finalMode != st.turboMode));
+      ((finalMode == 2 && roomU > set) || (finalMode == 1 && roomU < set));
+  const float turboGap = f ? 3.0f * 9.0f / 5.0f : 3.0f;
+  bool stopTurbo = !startTurbo && st.turboActive &&
+      ((isfinite(roomU) && ((st.turboMode == 2 && roomU <= set - turboGap) ||
+                            (st.turboMode == 1 && roomU >= set + turboGap))) ||
+       finalMode != st.turboMode || (st.turboMode != 1 && st.turboMode != 2));
   if (startTurbo) props.push_back({"t_super", 1});
   if (stopTurbo) {
     props.push_back({"t_super", 0});
-    props.push_back({"t_fan_speed", 0});
+    if (st.turboStartup) props.push_back({"t_fan_speed", 0});
   }
   if ((finalMode == 1 || finalMode == 2) && st.target != set) {
     if (newMode >= 0 || userAction || st.lastSentTarget != set) props.push_back({"t_temp", set});
@@ -424,6 +434,7 @@ static void runAuto(bool userAction) {
     if (startTurbo) {
       st.turboActive = true;
       st.turboSeenOn = false;
+      st.turboStartup = true;
       st.turboMode = finalMode;
       logEvent("Smart Auto: Turbo startup, room " + String(room, 1) + "C");
     }
@@ -431,8 +442,9 @@ static void runAuto(bool userAction) {
       st.turboActive = false;
       st.turboSeenOn = false;
       st.turboMode = -1;
-      st.fan = 0;
-      logEvent("Smart Auto: target reached, Turbo off and fan Auto");
+      if (st.turboStartup) st.fan = 0;
+      st.turboStartup = false;
+      logEvent("Smart Auto: directional Turbo cutoff or mode change, Turbo off");
     }
     if (newMode >= 0) {
       st.lastSwitch = now; st.lastSentMode = newMode; st.pendingMode = -1;
@@ -543,7 +555,7 @@ struct Tile : Service::HeaterCooler {
         st.turboArmed = false;
         if (st.turboActive) {
           add("t_super", 0);
-          st.turboActive = false; st.turboSeenOn = false; st.turboMode = -1;
+          st.turboActive = false; st.turboSeenOn = false; st.turboStartup = false; st.turboMode = -1;
         }
         saveAuto();
         if (t == 2) { add("t_work_mode", 2); add("t_temp", fromC(c, f)); st.mode = 2; }
@@ -556,7 +568,7 @@ struct Tile : Service::HeaterCooler {
     }
     if (speed->updated() && st.turboActive) {
       add("t_super", 0);
-      st.turboActive = false; st.turboArmed = false; st.turboSeenOn = false; st.turboMode = -1;
+      st.turboActive = false; st.turboArmed = false; st.turboSeenOn = false; st.turboStartup = false; st.turboMode = -1;
     }
     if (cfg.autoOn && ((!previouslyAuto && modeOrTemp) ||
                        (active->updated() && active->getNewVal()))) st.turboArmed = true;
@@ -624,6 +636,7 @@ static bool applyConfig(const String &body) {
     if (st.turboActive) enqueueProps("t_super=0");
     st.turboActive = false;
     st.turboSeenOn = false;
+    st.turboStartup = false;
     st.turboMode = -1;
   }
   sceneauto::loadEquinox(body);
