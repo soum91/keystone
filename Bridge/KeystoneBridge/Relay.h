@@ -118,12 +118,18 @@ static bool open(const String &b64, String &plain) {
 }
 
 static void onMessage(char *, byte *payload, unsigned int len) {
-  if (len > 4000) return;
+  // PubSubClient callbacks share the HomeKit heap. Never accumulate six
+  // 4-KB encrypted messages (24 KB plus allocations) while the worker is busy.
+  if (len > 4000 || ESP.getFreeHeap() < RELAY_ACTIVE_MIN_FREE + len + 8192u) {
+    ++tooBig;
+    return;
+  }
   String s;
-  s.reserve(len);
+  if (!s.reserve(len)) { ++tooBig; return; }
   for (unsigned int i = 0; i < len; i++) s += (char)payload[i];
   xSemaphoreTake(qlock, portMAX_DELAY);
-  if (inbox.size() < 6) inbox.push_back(s);
+  if (inbox.size() < 2) inbox.push_back(s);
+  else ++tooBig;
   xSemaphoreGive(qlock);
 }
 
@@ -244,9 +250,13 @@ static void poll() {
         return;
       }
       connected = true; wasUp = true; fails = 0; memoryPaused = false;
-      lastError = mq.subscribe(tReq.c_str(), 1) ? "" : "couldn't subscribe to its channel";
+      if (!mq.subscribe(tReq.c_str(), 1)) {
+        lastError = "couldn't subscribe to its channel";
+        letGo();  // release the MQTT buffer instead of retaining it on failure
+      } else lastError = "";
     } else {
       lastError = String(BROKER_NAMES[bi]) + ": broker state " + String(mq.state());
+      letGo();    // a failed broker attempt must not pin 5 KB of heap
       if (++fails >= 2) nextBroker();
     }
     return;
@@ -273,7 +283,21 @@ static void poll() {
   xSemaphoreTake(qlock, portMAX_DELAY);
   if (!inbox.empty()) { job = inbox.front(); inbox.erase(inbox.begin()); }
   xSemaphoreGive(qlock);
-  if (job.length()) handle(job);
+  if (job.length()) {
+    // Parsing/decrypting the request and encrypting the response require
+    // additional transient allocations beyond the MQTT buffer itself.
+    if (ESP.getFreeHeap() < RELAY_ACTIVE_MIN_FREE + 8192u) {
+      if (!memoryPaused) ++pausedLowMemory;
+      memoryPaused = true;
+      memoryFreeAtPause = ESP.getFreeHeap();
+      memoryBlockAtPause = ESP.getMaxAllocHeap();
+      lastError = "paused: insufficient memory to decrypt/answer relay request";
+      letGo();
+      lastTry = millis();
+      return;
+    }
+    handle(job);
+  }
 }
 
 static void begin() {
