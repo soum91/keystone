@@ -1,5 +1,13 @@
 # Changelog
 
+## [firmware-build-197] - 2026-12-06
+
+## Verified changes since firmware-build-196
+
+- Align bridge Smart Turbo with directional 3°C overshoot and cold-start demand ([`8d8c345f`](https://github.com/soum91/keystone/commit/8d8c345f8ec8aca7ccc689fc05fdbb3c36631817); `Bridge/KeystoneBridge/AC.h`)
+
+[Inspect exact code changes](https://github.com/soum91/keystone/compare/firmware-build-196...firmware-build-197)
+
 ## [firmware-build-196] - 2026-12-06
 
 ## Verified changes since firmware-build-195
