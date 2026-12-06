@@ -1,5 +1,14 @@
 # Changelog
 
+## [Unreleased] - 2026-12-06 — ESP32 memory-pressure crash stabilization (1.11.19)
+
+- Stop starting the public MQTT relay on an ESP32 with only 20 KB free: require 64 KB total free and a 36 KB contiguous block before connecting, and disconnect if an active relay session consumes the memory reserve.
+- Report `remote.memoryPaused`, `remote.lowMemoryPauses`, and the free heap / largest block recorded when remote relay work is deferred; leave encrypted relay identity and pairing credentials untouched.
+- Bound the remote request queue to two encrypted messages with a free-heap reservation, prevent large decrypt/JSON reply allocations under memory pressure, and promptly free the MQTT buffer after failed subscriptions/connections.
+- Defer AC and camera HTTPS requests when total heap is insufficient for a TLS handshake. Their existing HomeKit accessory identities, saved device settings, and local functionality remain unchanged.
+- Preserve all HomeSpan accessory IDs, Apple Home pairings, NVS data, Wi-Fi configuration, and local bridge API. Remote access may intentionally be unavailable on a low-RAM configuration; it can reconnect when sufficient memory is available.
+- Root-cause evidence: the 2026-12-06 bridge diagnostics recorded 29 KB free heap, 20 KB largest free block, a 4 KB boot low-water mark, and the previous crash in the relay worker 20 seconds after boot.
+
 ## [firmware-build-195] - 2026-12-03
 
 ## Verified changes since firmware-build-194

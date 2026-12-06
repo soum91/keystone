@@ -87,8 +87,10 @@ static int post(const String &url, const String &body, JsonDocument &filter, Jso
     if (relayLetGo) relayLetGo();
   }
   int code = -1;
-  if (ESP.getMaxAllocHeap() < 30000) {
-    st.error = "low memory, block " + String(ESP.getMaxAllocHeap() / 1024) + "K";
+  // Contiguous heap alone is not enough: a TLS connection can drain the
+  // remaining total heap while HomeSpan and the local API still need RAM.
+  if (ESP.getFreeHeap() < 70000 || ESP.getMaxAllocHeap() < 36000) {
+    st.error = "paused: low memory, free " + String(ESP.getFreeHeap() / 1024) + "K, block " + String(ESP.getMaxAllocHeap() / 1024) + "K";
   } else {
     WiFiClientSecure c;
     c.setInsecure();

@@ -142,8 +142,10 @@ static String netErr;   // why the last HTTPS call failed, with memory numbers
 
 static int http(const char *method, const String &url, const String &ctype, const String &body, String &out) {
   workerBeat = millis();   // these calls run on the worker; a slow handshake isn't a hang
-  if (ESP.getMaxAllocHeap() < 30000) {
-    netErr = "low memory, free " + String(ESP.getFreeHeap() / 1024) + "K, block " + String(ESP.getMaxAllocHeap() / 1024) + "K";
+  // HTTPS handshakes can consume tens of kilobytes beyond their single
+  // largest block. Guard total heap as well to preserve the HomeKit worker.
+  if (ESP.getFreeHeap() < 70000 || ESP.getMaxAllocHeap() < 36000) {
+    netErr = "paused: low bridge memory, free " + String(ESP.getFreeHeap() / 1024) + "K, block " + String(ESP.getMaxAllocHeap() / 1024) + "K";
     return -1;
   }
   WiFiClientSecure c;
