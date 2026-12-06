@@ -1,5 +1,13 @@
 # Changelog
 
+## [firmware-build-196] - 2026-12-06
+
+## Verified changes since firmware-build-195
+
+- Protect Keystone bridge from relay-induced low-heap crashes (firmware 1.11.19) ([`5a3d16d3`](https://github.com/soum91/keystone/commit/5a3d16d3abfcbc8bda4bc2c781924205d037dc25); `Bridge/KeystoneBridge/AC.h`, `Bridge/KeystoneBridge/Camera.h`, `Bridge/KeystoneBridge/KeystoneBridge.ino`, and 1 more)
+
+[Inspect exact code changes](https://github.com/soum91/keystone/compare/firmware-build-195...firmware-build-196)
+
 ## [Unreleased] - 2026-12-06 — ESP32 memory-pressure crash stabilization (1.11.19)
 
 - Stop starting the public MQTT relay on an ESP32 with only 20 KB free: require 64 KB total free and a 36 KB contiguous block before connecting, and disconnect if an active relay session consumes the memory reserve.
