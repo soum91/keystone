@@ -41,6 +41,18 @@ static String lastError;
 static uint32_t served = 0;
 static uint32_t heard = 0, badKey = 0, stale = 0, tooBig = 0;   // diagnostics for Keystone
 static uint32_t lastReplyBytes = 0, lastReplyMs = 0;            // the last answer: size, and time from heard to sent
+// Empirically this ESP32 can have just 29 KB free after HomeSpan. The previous
+// 20 KB MQTT connection threshold allowed TLS/JSON/MQTT buffers to drive the
+// heap to 4 KB during relay startup. Protect HomeKit's Wi-Fi and main worker
+// rather than exhausting the heap for remote access.
+static constexpr uint32_t RELAY_CONNECT_MIN_FREE = 64u * 1024u;
+static constexpr uint32_t RELAY_CONNECT_MIN_BLOCK = 36u * 1024u;
+static constexpr uint32_t RELAY_ACTIVE_MIN_FREE = 40u * 1024u;
+static constexpr uint32_t RELAY_ACTIVE_MIN_BLOCK = 22u * 1024u;
+static uint32_t pausedLowMemory = 0;
+static bool memoryPaused = false;
+static uint32_t memoryFreeAtPause = 0, memoryBlockAtPause = 0;
+static uint32_t lastActiveHeapCheck = 0;
 
 static String hex(const uint8_t *b, size_t n) {
   String s;
@@ -192,13 +204,46 @@ static void poll() {
   if (!mq.connected()) {
     connected = false;
     if (wasUp) { wasUp = false; lastError = String(BROKER_NAMES[bi]) + " dropped the connection (state " + String(mq.state()) + ")"; nextBroker(); }
-    if (lastTry && millis() - lastTry < 10000UL) return;
+    // No expensive heap walk on the hot (40 ms) worker loop.
+    if (lastTry && millis() - lastTry < 15000UL) return;
     lastTry = millis();
-    if (ESP.getMaxAllocHeap() < 16000 || ESP.getFreeHeap() < 20000) { lastError = "low memory"; return; }   // the 5 KB buffer plus the socket has to fit with room to spare
+    const uint32_t freeNow = ESP.getFreeHeap();
+    const uint32_t blockNow = ESP.getMaxAllocHeap();
+    if (freeNow < RELAY_CONNECT_MIN_FREE || blockNow < RELAY_CONNECT_MIN_BLOCK) {
+      // This is an intentional safety pause, not an MQTT authentication fault.
+      // Retain relay identity and keys; reconnect as soon as real headroom returns.
+      if (!memoryPaused) ++pausedLowMemory;
+      memoryPaused = true;
+      memoryFreeAtPause = freeNow;
+      memoryBlockAtPause = blockNow;
+      lastError = "paused: low bridge memory; local control and Apple Home protected";
+      letGo();
+      return;
+    }
+    memoryPaused = false;
     String cid = "ks-" + id;   // fixed, so the broker keeps this bridge's session and queued requests
-    if (!relayHolding) { if (!mq.setBufferSize(5120)) { lastError = "low memory"; return; } relayHolding = true; }
+    if (!relayHolding) {
+      if (!mq.setBufferSize(5120)) {
+        lastError = "paused: MQTT buffer allocation failed"; ++pausedLowMemory;
+        memoryPaused = true;
+        return;
+      }
+      relayHolding = true;
+    }
     if (mq.connect(cid.c_str(), nullptr, nullptr, nullptr, 0, false, nullptr, false)) {
-      connected = true; wasUp = true; fails = 0;
+      // Account for socket/buffer allocations made during connect. Do not
+      // subscribe or process remote requests with the ESP32 near OOM.
+      if (ESP.getFreeHeap() < RELAY_ACTIVE_MIN_FREE ||
+          ESP.getMaxAllocHeap() < RELAY_ACTIVE_MIN_BLOCK) {
+        ++pausedLowMemory;
+        memoryPaused = true;
+        memoryFreeAtPause = ESP.getFreeHeap();
+        memoryBlockAtPause = ESP.getMaxAllocHeap();
+        lastError = "paused: insufficient heap after relay connected";
+        letGo();
+        return;
+      }
+      connected = true; wasUp = true; fails = 0; memoryPaused = false;
       lastError = mq.subscribe(tReq.c_str(), 1) ? "" : "couldn't subscribe to its channel";
     } else {
       lastError = String(BROKER_NAMES[bi]) + ": broker state " + String(mq.state());
@@ -206,6 +251,23 @@ static void poll() {
     }
     return;
   }
+  // Cheap O(1) check on every pass, with the costly fragmentation check only
+  // every 5 seconds. Do not decrypt JSON or allocate replies under pressure.
+  const uint32_t activeFree = ESP.getFreeHeap();
+  if (activeFree < RELAY_ACTIVE_MIN_FREE ||
+      (!lastActiveHeapCheck || millis() - lastActiveHeapCheck >= 5000UL) &&
+       ESP.getMaxAllocHeap() < RELAY_ACTIVE_MIN_BLOCK) {
+    lastActiveHeapCheck = millis();
+    if (!memoryPaused) ++pausedLowMemory;
+    memoryPaused = true;
+    memoryFreeAtPause = activeFree;
+    memoryBlockAtPause = ESP.getMaxAllocHeap();
+    lastError = "paused: low heap during relay session";
+    letGo();
+    lastTry = millis();
+    return;
+  }
+  if (!lastActiveHeapCheck || millis() - lastActiveHeapCheck >= 5000UL) lastActiveHeapCheck = millis();
   mq.loop();
   String job;
   xSemaphoreTake(qlock, portMAX_DELAY);
@@ -263,6 +325,12 @@ static void info(JsonDocument &d) {
   o["heard"] = heard; o["badKey"] = badKey; o["stale"] = stale; o["tooBig"] = tooBig;
   o["replyBytes"] = lastReplyBytes; o["replyMs"] = lastReplyMs;
   o["broker"] = BROKER_NAMES[bi];
+  o["memoryPaused"] = memoryPaused;
+  o["lowMemoryPauses"] = pausedLowMemory;
+  if (memoryPaused) {
+    o["pausedFree"] = memoryFreeAtPause;
+    o["pausedBlock"] = memoryBlockAtPause;
+  }
   o["id"] = id;   // not secret (the key is): lets a phone notice the bridge was reset and fetch the new key
   if (lastError.length()) o["error"] = lastError;
 }
