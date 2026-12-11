@@ -72,7 +72,33 @@ static void tv(JsonDocument &d) {
   reply(200);
 }
 
+// Exhale sends the purifier's current local key and address (it gets both from Tuya's cloud and its own
+// Wi-Fi search). Re-pairing the purifier, e.g. after a Wi-Fi password change, gives it a new key; this
+// lets the bridge pick it up even when the phone is away or can't reach the bridge directly.
+static void purifierRekey(JsonDocument &d) {
+  if (!devTokenOK("exhale", reqHeader("X-Device-Token")) && !screen::adminOK()) return reply(401, "unauthorized");
+  JsonDocument f;
+  if (deserializeJson(f, readFile("/exhale.json"))) return reply(400, "no purifier saved");
+  JsonObject o = f["purifier"];
+  if (o.isNull()) return reply(400, "no purifier saved");
+  String key = d["localKey"] | "", ip = d["ip"] | "";
+  float ver = d["ver"] | 0.0f;
+  bool changed = false;
+  if (key.length() == 16 && key != pur.key) { o["key"] = key; pur.key = key; changed = true; }
+  if (ip.length() && ip != pur.ip) { o["ip"] = ip; pur.ip = ip; changed = true; }
+  if (ver >= 3.1f && fabsf(ver - pur.ver) > 0.01f) { o["ver"] = ver; pur.ver = ver; changed = true; }
+  if (changed) {
+    String out; serializeJson(f, out);
+    writeFile("/exhale.json", out);
+    pur.configured = enPur && pur.id.length() && pur.key.length() == 16 && pur.ip.length() && pur.sw.length();
+    ps.lastPoll = 0; ps.fails = 0; ps.error = "";
+    logEvent(String("Purifier ") + (key.length() == 16 ? "key/" : "") + "address updated from Exhale (" + pur.ip + ")");
+  }
+  respond(200, String("{\"ok\":true,\"changed\":") + (changed ? "true" : "false") + "}");
+}
+
 static void purifier(JsonDocument &d) {
+  if (!d["localKey"].isNull() || !d["ip"].isNull()) return purifierRekey(d);
   if (!pur.configured) return reply(400, "no purifier");
   String s = "{";
   auto add = [&](const String &k, const String &v) { if (k.length()) s += (s.length() > 1 ? ",\"" : "\"") + k + "\":" + v; };

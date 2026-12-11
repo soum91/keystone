@@ -31,7 +31,7 @@
 #include "TuyaLan.h"
 #include "Display.h"
 
-#define FW_VERSION "1.11.19"
+#define FW_VERSION "1.11.20"
 #include <esp_system.h>
 #if __has_include("esp_bt.h")
 #include "esp_bt.h"
@@ -1461,6 +1461,7 @@ static void startNetworkServices() {
     server.onNotFound([]() { server.send(404, "text/plain", "Keystone Bridge"); });
     webRoutesRegistered = true;
     tuyadisc::onSeen = applySeen;
+    purRelisten = []() { tuyadisc::listenFor(15000); };
     tuyadisc::busy = []() { return (bool)otaActive; };
     otaStarting = tuyadisc::close;
     configTime(0, 0, "pool.ntp.org", "time.google.com");

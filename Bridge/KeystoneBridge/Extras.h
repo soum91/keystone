@@ -70,8 +70,11 @@ struct PurState {
   int filterPct = -1;
   uint32_t lastPoll = 0, lastSent = 0;
   int fails = 0;
+  String error;                 // why the last poll failed ("wrong key or version", "no answer on 6668", ...)
+  uint32_t lastOk = 0, lastListen = 0;
 };
 static PurState ps;
+static void (*purRelisten)() = nullptr;   // set in setup(): opens a Tuya announcement window (TuyaDiscover.h comes later)
 
 static String purSignature(const PurCfg &p) {
   if (!p.configured) return "";
@@ -288,11 +291,25 @@ static void pollPurifier() {
   String dps;
   if (conn.open(pur.ip, pur.id, pur.key, pur.ver)) { dps = conn.query(known); conn.close(); }
   if (!dps.length()) {
-    if (++ps.fails >= 3) ps.ok = false;
+    String why = conn.lastError.length() ? conn.lastError : String("no reply");
+    if (++ps.fails >= 3) {
+      if (ps.ok || ps.error != why) logEvent("Purifier not answering at " + pur.ip + ": " + why);
+      ps.ok = false;
+      ps.error = why;
+      // It may have a new address (router change, Wi-Fi password change): listen for its announcement now
+      // instead of waiting for the 15-minute window. A wrong key needs Exhale to send the new one.
+      if (why.indexOf("key") < 0 && (!ps.lastListen || millis() - ps.lastListen > 120000UL)) {
+        ps.lastListen = millis();
+        if (purRelisten) purRelisten();
+      }
+    }
     return;
   }
+  if (!ps.ok && ps.fails >= 3) logEvent("Purifier answering again at " + pur.ip);
   ps.fails = 0;
   ps.ok = true;
+  ps.error = "";
+  ps.lastOk = millis();
   purHandleDps(dps);
   // The firmware lights the display up on its own (setting changes, Wi-Fi drops). Turn it back off.
   if (pur.keepDisplayOff && pur.display.length() && ps.on && ps.displayOn) {
@@ -817,6 +834,11 @@ static void extrasInfo(JsonDocument &d) {
     if (ps.fanIdx >= 0) p["speed"] = ps.fanIdx + 1;
     if (pur.display.length()) p["display"] = ps.displayOn;
     p["keepDisplayOff"] = pur.keepDisplayOff;
+    p["ip"] = pur.ip;
+    p["ver"] = pur.ver;
+    p["keyTail"] = pur.key.length() == 16 ? pur.key.substring(12) : String("");   // last 4 only, to spot a stale key
+    if (ps.error.length()) p["error"] = ps.error;
+    if (ps.lastOk) p["okAgo"] = (int)((millis() - ps.lastOk) / 1000);
   }
   JsonObject r = d["ir"].to<JsonObject>();
   r["paired"] = devToken("redshift").length() > 0;
