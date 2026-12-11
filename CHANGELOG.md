@@ -1,5 +1,13 @@
 # Changelog
 
+## [firmware-build-198] - 2026-12-11
+
+## Verified changes since firmware-build-197
+
+- Bridge 1.11.20: recover the purifier after a Wi-Fi/router change ([`8adb7654`](https://github.com/soum91/keystone/commit/8adb765402fabf9090aa671476464d706d93f36e); `Bridge/KeystoneBridge/Control.h`, `Bridge/KeystoneBridge/Extras.h`, `Bridge/KeystoneBridge/KeystoneBridge.ino`)
+
+[Inspect exact code changes](https://github.com/soum91/keystone/compare/firmware-build-197...firmware-build-198)
+
 ## [firmware-build-197] - 2026-12-06
 
 ## Verified changes since firmware-build-196
