@@ -267,7 +267,7 @@
           "version": "1.0.14",
           "buildVersion": "14",
           "date": "2026-12-11T18:48:39Z",
-          "localizedDescription": "Hardware protocol and HomeKit USB mappings require real-device verification. Local Wi-Fi is needed for app Shortcuts.",
+          "localizedDescription": "- Rebuild only. No Surge app code changed since build 13; this build was triggered by a Keystone Bridge firmware commit (8adb765) that Surge doesn't use. Same app, new build number. No need to install it.",
           "downloadURL": "https://github.com/soum91/keystone/releases/download/socket-build-14/Surge-1.0.14-build-14.ipa",
           "size": 1362729,
           "minOSVersion": "17.0"
@@ -347,7 +347,7 @@
       ],
       "version": "1.0.14",
       "versionDate": "2026-12-11T18:48:39Z",
-      "versionDescription": "Hardware protocol and HomeKit USB mappings require real-device verification. Local Wi-Fi is needed for app Shortcuts.",
+      "versionDescription": "- Rebuild only. No Surge app code changed since build 13; this build was triggered by a Keystone Bridge firmware commit (8adb765) that Surge doesn't use. Same app, new build number. No need to install it.",
       "downloadURL": "https://github.com/soum91/keystone/releases/download/socket-build-14/Surge-1.0.14-build-14.ipa",
       "size": 1362729,
       "appPermissions": {}
