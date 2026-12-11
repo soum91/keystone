@@ -6,8 +6,6 @@ on:
     paths:
       - "SocketApp/**"
       - ".github/workflows/socket-app.yml"
-      - "Bridge/KeystoneBridge/Extras.h"
-      - "Bridge/KeystoneBridge/Control.h"
   workflow_dispatch:
 
 concurrency:
@@ -73,10 +71,16 @@ jobs:
           echo "## Surge $VERSION" > release-notes.md
           echo "Surge: independent iPhone controls for the Keystone power strip and Siri Shortcuts." >> release-notes.md
           echo "### Actual code changes" >> release-notes.md
+          git fetch -q --tags --force origin || true
           PREV=$(git tag -l 'socket-build-*' --sort=-v:refname | head -1 || true)
           if [ -n "$PREV" ]; then
-            git log --no-merges --format='- %h %s' "$PREV"..HEAD -- SocketApp Bridge/KeystoneBridge/Control.h Bridge/KeystoneBridge/Extras.h >> release-notes.md
-            git diff --name-only "$PREV"..HEAD -- SocketApp Bridge/KeystoneBridge/Control.h Bridge/KeystoneBridge/Extras.h | sed 's/^/- File: /' >> release-notes.md
+            CHANGES=$(git log --no-merges --format='- %h %s' "$PREV"..HEAD -- SocketApp .github/workflows/socket-app.yml || true)
+            FILES=$(git diff --name-only "$PREV"..HEAD -- SocketApp .github/workflows/socket-app.yml | sed 's/^/- File: /' || true)
+            if [ -n "$CHANGES" ]; then
+              printf '%s\n%s\n' "$CHANGES" "$FILES" >> release-notes.md
+            else
+              echo "- **Rebuild only.** No Surge source or build changes since $PREV; same app code, new build number ($BUILD) and re-signed package." >> release-notes.md
+            fi
           else
             echo "- First app release: bridge pairing, live switches, two Shortcuts actions, and scoped token authorization." >> release-notes.md
           fi
