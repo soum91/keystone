@@ -1,5 +1,55 @@
 # Changelog
 
+## [socket-build-14] - 2026-12-11
+
+## Verified changes since socket-build-13
+
+- Bridge 1.11.20: recover the purifier after a Wi-Fi/router change ([`8adb7654`](https://github.com/soum91/keystone/commit/8adb765402fabf9090aa671476464d706d93f36e); `Bridge/KeystoneBridge/Control.h`, `Bridge/KeystoneBridge/Extras.h`, `Bridge/KeystoneBridge/KeystoneBridge.ino`)
+- Align bridge Smart Turbo with directional 3°C overshoot and cold-start demand ([`8d8c345f`](https://github.com/soum91/keystone/commit/8d8c345f8ec8aca7ccc689fc05fdbb3c36631817); `Bridge/KeystoneBridge/AC.h`)
+- Protect Keystone bridge from relay-induced low-heap crashes (firmware 1.11.19) ([`5a3d16d3`](https://github.com/soum91/keystone/commit/5a3d16d3abfcbc8bda4bc2c781924205d037dc25); `Bridge/KeystoneBridge/AC.h`, `Bridge/KeystoneBridge/Camera.h`, `Bridge/KeystoneBridge/KeystoneBridge.ino`, and 1 more)
+- Keystone firmware 1.11.18: verify native HomePod LightBulb command outcomes ([`17925841`](https://github.com/soum91/keystone/commit/17925841dfc57625aa6b0b25a6f425181641d489); `Bridge/KeystoneBridge/KeystoneBridge.ino`)
+- Prioritize explicit LAN controls on Home tiles and put Tuya cloud behind manual backup menu ([`dba7cf7b`](https://github.com/soum91/keystone/commit/dba7cf7b06396f379700c3507d6672c70fa8e497); `Keystone/Views/DashboardView.swift`)
+- Add authenticated Tuya local-first power controls with state confirmation and no implicit cloud fallback ([`a4aec964`](https://github.com/soum91/keystone/commit/a4aec964b1acbb1b66840581913664d2ba0464df); `Keystone/Tuya/HomeDevices.swift`)
+- Accept STATUS replies to Tuya 3.3 LAN queries instead of incorrectly timing out ([`d744cfbc`](https://github.com/soum91/keystone/commit/d744cfbca453a0bdbd4a736771f62e46c91879ad); `Keystone/Tuya/TuyaLocal.swift`)
+- Keep Tuya cloud backup tiles visible even if bridge has stale local online status ([`08f94cba`](https://github.com/soum91/keystone/commit/08f94cba57f9d4a09cc5297aab696ebf483fae3f); `Keystone/Views/DashboardView.swift`)
+- Preserve fresh Tuya DHCP discovery and LAN failure counters across repeated Afterglow syncs (1.11.17) ([`9cad108d`](https://github.com/soum91/keystone/commit/9cad108d085b62fb21a4dba646dee5a31fe9b6c7); `Bridge/KeystoneBridge/KeystoneBridge.ino`)
+- Use tuple-safe mapping for cloud switch channel identifiers in Keystone Home ([`473c6577`](https://github.com/soum91/keystone/commit/473c6577980e3c9d25d0c0d97f6478a10aca9472); `Keystone/Views/DashboardView.swift`)
+- Add actual Tuya cloud light, outlet, and wall switch controls to customizable Keystone Home dashboard ([`b2fe8db9`](https://github.com/soum91/keystone/commit/b2fe8db91ecf3553ee3551067aa064445551fd39); `Keystone/Views/DashboardView.swift`)
+- Add configurable Tuya cloud device Home card and preserve existing layout order ([`f75185e5`](https://github.com/soum91/keystone/commit/f75185e59bd4dfaaad8dd81b1843170bd7a25dc7); `Keystone/Views/HomeEditor.swift`)
+- Refresh rotated Tuya local keys from device details and maintain separate cloud status for Home controls ([`47be8ad8`](https://github.com/soum91/keystone/commit/47be8ad84250df6d1a240374f5c8fccccfb11d5b); `Keystone/Tuya/HomeDevices.swift`)
+- Make individual accessory updates independent and distinguish bridge response from cloud control ([`60d40381`](https://github.com/soum91/keystone/commit/60d403814c4a6f3d74f4a650821ed390f314a16a); `Bridge/KeystoneBridge/KeystoneBridge.ino`, `Keystone/Tuya/HomeDevices.swift`, `Keystone/Views/HomeDevicesView.swift`)
+- Repair verified Tuya configurations independently and rediscover after Wi-Fi changes (1.11.16) ([`a0b97522`](https://github.com/soum91/keystone/commit/a0b97522d266dd6a497845f93e0bd6b437cfd3e1); `Bridge/KeystoneBridge/KeystoneBridge.ino`, `Bridge/KeystoneBridge/TuyaDiscover.h`, `Bridge/README.md`, and 2 more)
+- Retain OLED Wi-Fi join and wrong-password feedback during physical recovery ([`832af815`](https://github.com/soum91/keystone/commit/832af8157fed21ca1c1478fbd212245c29306100); `Bridge/KeystoneBridge/Screen.h`)
+- Add physical BOOT hold-and-release Wi-Fi recovery without clearing pairings (firmware 1.11.15) ([`4be6fd69`](https://github.com/soum91/keystone/commit/4be6fd692484ef0fefa68eea0c0f7c6799867939); `Bridge/KeystoneBridge/KeystoneBridge.ino`, `Bridge/KeystoneBridge/Screen.h`, `Bridge/README.md`, and 1 more)
+- Prevent late OTA transfer callbacks from overwriting verified reboot and retry state ([`b4d8451e`](https://github.com/soum91/keystone/commit/b4d8451e4eb8fe8a51a40ca09fe45cb58f64794d); `Keystone/App/Store.swift`)
+- Read retained OTA binary after download delegate callback completes ([`2dfee548`](https://github.com/soum91/keystone/commit/2dfee548bc5fd8019b39a03ddffa523165342d0d); `Keystone/App/Store.swift`)
+- Retain OTA download file before URLSession download delegate returns ([`97eb836e`](https://github.com/soum91/keystone/commit/97eb836ed72b765ae498df6bd9e55a5b575f158e); `Keystone/App/FirmwareProgress.swift`)
+- Show live overall OTA progress, download and upload bars in Keystone Bridge firmware section ([`8b1f4445`](https://github.com/soum91/keystone/commit/8b1f444556b57dba2a8f24d8d905644adf52d674); `Keystone/Views/BridgeView.swift`)
+- Add overall OTA progress bars for real transfer bytes and explicitly indeterminate remote updates ([`7522e039`](https://github.com/soum91/keystone/commit/7522e039cd8cdc680aa5484525bece0fa39fe7ab); `Keystone/Views/FirmwareProgressView.swift`)
+- Report true download/upload bytes and milestone-weighted OTA progress using URLSession delegates ([`859084fd`](https://github.com/soum91/keystone/commit/859084fd4b3c6c72c64a4dd8c943d23cd85ad61c); `Keystone/App/Store.swift`)
+- Publish overall OTA milestone progress and show indeterminate status for remote updates ([`948146a1`](https://github.com/soum91/keystone/commit/948146a1b29aa13c53b6cdb4e1d968f8d746d320); `Keystone/App/Store.swift`)
+- Model milestone-weighted overall OTA progress with real URLSession download/upload byte observers ([`19c6ae32`](https://github.com/soum91/keystone/commit/19c6ae32a6e45c6adaea3474e8be9d5d1a7b0b57); `Keystone/App/FirmwareProgress.swift`)
+- Expose selected wall switches as native HomeKit lights and verify bridge service type ([`9b2b17a7`](https://github.com/soum91/keystone/commit/9b2b17a75bc4a5aa9421d335d0d61811dbd48ad2); `Bridge/KeystoneBridge/KeystoneBridge.ino`, `Keystone/Tuya/HomeDevices.swift`, `Keystone/Views/HomeDevicesView.swift`, and 1 more)
+- Fix AppIntent widget builder by placing Overview configuration in its timeline entry ([`7077bcfb`](https://github.com/soum91/keystone/commit/7077bcfb7f27921e81eb8937c2b84ce4a8619e3a); `KeystoneWidget/KeystoneExtraWidgets.swift`)
+- Refresh AC, strip and overview widget timelines on actual device changes with rate limits ([`935c317c`](https://github.com/soum91/keystone/commit/935c317c26915f0c776f4cbeb4e417e8c3399c12); `Keystone/App/Store.swift`)
+- Document integrated AC, strip and configurable Keystone widgets and safety constraints ([`08abe680`](https://github.com/soum91/keystone/commit/08abe68029728320f029dd1cdec7fcd609c8b547); `README.md`)
+- Expose AC Climate, Power Strip and configurable Overview in Keystone widget gallery ([`8b7d86d3`](https://github.com/soum91/keystone/commit/8b7d86d307833b14a99904ac4cded4dfab9c4bf5); `KeystoneWidget/KeystoneWidget.swift`)
+- Add Climate, Power Strip and configurable Overview widgets with verified device-state presentation ([`a8ff35be`](https://github.com/soum91/keystone/commit/a8ff35bef8cbf9f2ae9d107e411b1f0616a8fceb); `KeystoneWidget/KeystoneExtraWidgets.swift`)
+- Add authenticated App Intents for verified AC and local power-strip widget controls ([`b8d2f10f`](https://github.com/soum91/keystone/commit/b8d2f10ff866d5b211d9564e6e89e378b73b0c2a); `KeystoneWidget/KeystoneControls.swift`)
+- Document Bridge Health widget freshness, sizes and diagnostics ([`8c5c4894`](https://github.com/soum91/keystone/commit/8c5c4894ca1516fbb855266a0a1e9947ee83f0e4); `README.md`)
+- Open Bridge diagnostics when tapping the health widget ([`b1841b06`](https://github.com/soum91/keystone/commit/b1841b06808aeed3b1bd423b1d75576017542c88); `Keystone/App/KeystoneApp.swift`)
+- Refresh Bridge Health widget when connectivity changes and at measured intervals ([`a2c72760`](https://github.com/soum91/keystone/commit/a2c727603f90d602a8fc5aef70d5d157dbc13dd0); `Keystone/App/Store.swift`)
+- Register Bridge Health alongside existing Room widget ([`5fd9a945`](https://github.com/soum91/keystone/commit/5fd9a9450338e0510dcfce8039b3b5a7dc451cd8); `KeystoneWidget/KeystoneWidget.swift`)
+- Add Bridge Health WidgetKit views with verified status, RAM, HomeKit, relay and Govee diagnostics ([`2556831e`](https://github.com/soum91/keystone/commit/2556831efd5cec3e12a0e67466fca48c7d63bfb5); `KeystoneWidget/BridgeHealthWidget.swift`)
+- Rebind Keystone HTTP API on Wi-Fi recovery or DHCP changes without disturbing HomeKit ([`f4c0b63b`](https://github.com/soum91/keystone/commit/f4c0b63bf83658d2264b55f0f7f8a629e2fb52e9); `Bridge/KeystoneBridge/KeystoneBridge.ino`)
+- Show one-tap authenticated Wi-Fi recovery when HomeKit works but Keystone times out ([`c321b73f`](https://github.com/soum91/keystone/commit/c321b73fb46a2a4fdbd3e9c0e1dea0a3c0d06787); `Keystone/Views/DashboardView.swift`)
+- Offer manual authenticated Wi-Fi bridge rediscovery without re-pairing ([`52a395b9`](https://github.com/soum91/keystone/commit/52a395b9c911461651893025ac2545e7f6228225); `Keystone/App/Store.swift`)
+- Automatically find changed Keystone DHCP IP by Bonjour and verify existing paired token ([`8e4f9958`](https://github.com/soum91/keystone/commit/8e4f995803f15e8f0ca798533723f1fb23215f09); `Keystone/App/Store.swift`)
+- Ignore empty MQTT responses and discard stale WebSocket data on reconnect ([`9b764edd`](https://github.com/soum91/keystone/commit/9b764edd83c0cbb74f048fc258116951dc2a58c4); `Shared/Relay.swift`)
+- Honor Afterglow lighting type when merging duplicate Keystone smart switch ([`b25f9fb0`](https://github.com/soum91/keystone/commit/b25f9fb0220ec78f0615ba4e6f14680231b478d0); `Bridge/KeystoneBridge/KeystoneBridge.ino`)
+
+[Inspect exact code changes](https://github.com/soum91/keystone/compare/socket-build-13...socket-build-14)
+
 ## [firmware-build-198] - 2026-12-11
 
 ## Verified changes since firmware-build-197
