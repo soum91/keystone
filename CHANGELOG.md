@@ -1,5 +1,19 @@
 # Changelog
 
+## [build-129] - 2026-12-13
+
+## Verified changes since build-127
+
+- Fix build: brightness parameter ([`cef200d9`](https://github.com/soum91/keystone/commit/cef200d9ff93a408fcc1eabe0126b388c42af73b); `Keystone/App/Intents.swift`)
+- Keystone: Siri and Shortcuts control the lights through the bridge ([`43c681e3`](https://github.com/soum91/keystone/commit/43c681e3d44df3e13667a93b90367aa4fd0ba56c); `Keystone/App/Intents.swift`, `Keystone/App/Store.swift`)
+- Surge: rebuild only when Surge changes, and label rebuilds honestly ([`b57e4f6b`](https://github.com/soum91/keystone/commit/b57e4f6bd4f9a3204c4ad601c949869161c3fb40); `.github/workflows/socket-app.yml`)
+- Bridge 1.11.20: recover the purifier after a Wi-Fi/router change ([`8adb7654`](https://github.com/soum91/keystone/commit/8adb765402fabf9090aa671476464d706d93f36e); `Bridge/KeystoneBridge/Control.h`, `Bridge/KeystoneBridge/Extras.h`, `Bridge/KeystoneBridge/KeystoneBridge.ino`)
+- Align bridge Smart Turbo with directional 3°C overshoot and cold-start demand ([`8d8c345f`](https://github.com/soum91/keystone/commit/8d8c345f8ec8aca7ccc689fc05fdbb3c36631817); `Bridge/KeystoneBridge/AC.h`)
+- Protect Keystone bridge from relay-induced low-heap crashes (firmware 1.11.19) ([`5a3d16d3`](https://github.com/soum91/keystone/commit/5a3d16d3abfcbc8bda4bc2c781924205d037dc25); `Bridge/KeystoneBridge/AC.h`, `Bridge/KeystoneBridge/Camera.h`, `Bridge/KeystoneBridge/KeystoneBridge.ino`, and 1 more)
+- Keystone firmware 1.11.18: verify native HomePod LightBulb command outcomes ([`17925841`](https://github.com/soum91/keystone/commit/17925841dfc57625aa6b0b25a6f425181641d489); `Bridge/KeystoneBridge/KeystoneBridge.ino`)
+
+[Inspect exact code changes](https://github.com/soum91/keystone/compare/build-127...build-129)
+
 ## [socket-build-14] - 2026-12-11
 
 ## Verified changes since socket-build-13
