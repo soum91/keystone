@@ -31,7 +31,7 @@
 #include "TuyaLan.h"
 #include "Display.h"
 
-#define FW_VERSION "1.11.20"
+#define FW_VERSION "1.11.21"
 #include <esp_system.h>
 #if __has_include("esp_bt.h")
 #include "esp_bt.h"
@@ -356,6 +356,7 @@ struct AGLight : Service::LightBulb {
     bool wantOn = power->getNewVal();
     bool powerChanged = power->updated();
     if (powerChanged || wantOn) d[L.sw] = wantOn;
+    if (powerChanged) logEvent("Apple Home: " + L.name + (wantOn ? " on" : " off"));
     bool colourChange = (hueC && hueC->updated()) || (satC && satC->updated());
     bool tempChange = temp && temp->updated();
     bool levelChange = level && level->updated();
@@ -425,6 +426,7 @@ struct AGRelay : Service::Switch {
     Light &L = lights[idx];
     bool wantOn = power->getNewVal();
     String body = String("{\"") + L.sw + "\":" + (wantOn ? "true" : "false") + "}";
+    logEvent("Apple Home: " + L.name + (wantOn ? " on" : " off"));
     xSemaphoreTake(stateLock, portMAX_DELAY);
     // A queued HomePod command is not a confirmed physical change.
     L.lastSent = millis();
