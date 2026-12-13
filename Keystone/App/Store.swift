@@ -314,6 +314,11 @@ final class Store: ObservableObject {
         info = i
         reachable = true
         lastSeen = .now
+        // Let Siri know the light names ("Turn off <light> in Keystone").
+        if let ls = i.lights, ls.map(\.name) != old?.lights?.map(\.name) {
+            AppGroup.write(ls.map { [$0.id, $0.name] }, "siri-lights.json")
+            KeystoneShortcuts.updateAppShortcutParameters()
+        }
         // Don't fight the sliders while someone is moving them.
         if let d = i.display, Date().timeIntervalSince(displayEditedAt) > 4 { display = d }
         Snapshot.stored = Snapshot(info: i, at: .now)
