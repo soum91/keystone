@@ -1,5 +1,16 @@
 # Changelog
 
+## [firmware-build-199] - 2026-12-13
+
+## Verified changes since firmware-build-198
+
+- Bridge 1.11.21: log every Apple Home / Siri light command in Activity ([`3b282a1c`](https://github.com/soum91/keystone/commit/3b282a1cac72d158ad394d04127fbd1fc20d6a7c); `Bridge/KeystoneBridge/KeystoneBridge.ino`)
+- Fix build: brightness parameter ([`cef200d9`](https://github.com/soum91/keystone/commit/cef200d9ff93a408fcc1eabe0126b388c42af73b); `Keystone/App/Intents.swift`)
+- Keystone: Siri and Shortcuts control the lights through the bridge ([`43c681e3`](https://github.com/soum91/keystone/commit/43c681e3d44df3e13667a93b90367aa4fd0ba56c); `Keystone/App/Intents.swift`, `Keystone/App/Store.swift`)
+- Surge: rebuild only when Surge changes, and label rebuilds honestly ([`b57e4f6b`](https://github.com/soum91/keystone/commit/b57e4f6bd4f9a3204c4ad601c949869161c3fb40); `.github/workflows/socket-app.yml`)
+
+[Inspect exact code changes](https://github.com/soum91/keystone/compare/firmware-build-198...firmware-build-199)
+
 ## [build-129] - 2026-12-13
 
 ## Verified changes since build-127
