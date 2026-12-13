@@ -147,8 +147,8 @@ struct LightBrightnessIntent: AppIntent {
     static var title: LocalizedStringResource = "Set Light Brightness"
     static var description = IntentDescription("Turns a light (or all) on at a brightness through the Keystone Bridge.")
     @Parameter(title: "Light") var light: LightEntity
-    @Parameter(title: "Brightness", controlStyle: .slider, inclusiveRange: (1, 100)) var brightness: Int
-    static var parameterSummary: some ParameterSummary { Summary("Set \(\.$light) to \(\.$brightness)%") }
+    @Parameter(title: "Brightness (%)", inclusiveRange: (1, 100)) var brightness: Int
+    static var parameterSummary: some ParameterSummary { Summary("Set \(\.$light) to \(\.$brightness) percent") }
     func perform() async throws -> some IntentResult & ProvidesDialog {
         .result(dialog: LightCommand.say(light, "at \(brightness)%", try await LightCommand.send(light, on: true, bri: brightness)))
     }
