@@ -20,6 +20,15 @@
       "screenshotURLs": [],
       "versions": [
         {
+          "version": "1.0.129",
+          "buildVersion": "129",
+          "date": "2026-12-13T03:00:43Z",
+          "localizedDescription": "- Fix build: brightness parameter (cef200d)\n- Keystone: Siri and Shortcuts control the lights through the bridge (43c681e)\n- docs: record factual changes for socket-build-14 [skip ci] (26a060a)\n- Surge: rebuild only when Surge changes, and label rebuilds honestly (b57e4f6)\n- docs: record factual changes for firmware-build-198 [skip ci] (678dc27)\n- Bridge 1.11.20: recover the purifier after a Wi-Fi/router change (8adb765)\n- docs: record factual changes for firmware-build-197 [skip ci] (5b5383d)\n- Align bridge Smart Turbo with directional 3°C overshoot and cold-start demand (8d8c345)\n- docs: record factual changes for firmware-build-196 [skip ci] (b5f017e)\n- Protect Keystone bridge from relay-induced low-heap crashes (firmware 1.11.19) (5a3d16d)\n- docs: record factual changes for firmware-build-195 [skip ci] (45b9d7f)\n- Keystone firmware 1.11.18: verify native HomePod LightBulb command outcomes (1792584)\n- docs: record factual changes for build-127 [skip ci] (792e52a)",
+          "downloadURL": "https://github.com/soum91/keystone/releases/download/build-129/Keystone-1.0.129-build-129.ipa",
+          "size": 2468385,
+          "minOSVersion": "17.0"
+        },
+        {
           "version": "1.0.127",
           "buildVersion": "127",
           "date": "2026-11-29T21:53:23Z",
@@ -234,22 +243,13 @@
           "downloadURL": "https://github.com/soum91/keystone/releases/download/build-61/Keystone-1.0.0-build-61.ipa",
           "size": 2036141,
           "minOSVersion": "17.0"
-        },
-        {
-          "version": "1.0.0.60",
-          "buildVersion": "60",
-          "date": "2026-11-22T03:48:34Z",
-          "localizedDescription": "- Bridge + app: ingest DewPoint iOS Govee feed and show source in Keystone (3023cb7)\n- docs: record factual changes for firmware-build-159 [skip ci] (d1c6917)\n- docs: record factual changes for firmware-build-158 [skip ci] (7f0fd31)\n- Delay local BLE while waiting for feed and preserve HomeKit accessory IDs (204c98f)\n- Bridge: prefer DewPoint LAN Govee feed; fall back to memory-safe local BLE (25acaec)\n- docs: record factual changes for firmware-build-157 [skip ci] (4191820)\n- docs: record factual changes for build-59 [skip ci] (91eac94)",
-          "downloadURL": "https://github.com/soum91/keystone/releases/download/build-60/Keystone-1.0.0-build-60.ipa",
-          "size": 2019345,
-          "minOSVersion": "17.0"
         }
       ],
-      "version": "1.0.127",
-      "versionDate": "2026-11-29T21:53:23Z",
-      "versionDescription": "- Prioritize explicit LAN controls on Home tiles and put Tuya cloud behind manual backup menu (dba7cf7)\n- Add authenticated Tuya local-first power controls with state confirmation and no implicit cloud fallback (a4aec96)\n- Accept STATUS replies to Tuya 3.3 LAN queries instead of incorrectly timing out (d744cfb)\n- docs: record factual changes for firmware-build-194 [skip ci] (3ac4f8d)\n- docs: record factual changes for build-124 [skip ci] (a7a5bbe)\n- docs: record factual changes for build-123 [skip ci] (b164b4c)",
-      "downloadURL": "https://github.com/soum91/keystone/releases/download/build-127/Keystone-1.0.127-build-127.ipa",
-      "size": 2441138,
+      "version": "1.0.129",
+      "versionDate": "2026-12-13T03:00:43Z",
+      "versionDescription": "- Fix build: brightness parameter (cef200d)\n- Keystone: Siri and Shortcuts control the lights through the bridge (43c681e)\n- docs: record factual changes for socket-build-14 [skip ci] (26a060a)\n- Surge: rebuild only when Surge changes, and label rebuilds honestly (b57e4f6)\n- docs: record factual changes for firmware-build-198 [skip ci] (678dc27)\n- Bridge 1.11.20: recover the purifier after a Wi-Fi/router change (8adb765)\n- docs: record factual changes for firmware-build-197 [skip ci] (5b5383d)\n- Align bridge Smart Turbo with directional 3°C overshoot and cold-start demand (8d8c345)\n- docs: record factual changes for firmware-build-196 [skip ci] (b5f017e)\n- Protect Keystone bridge from relay-induced low-heap crashes (firmware 1.11.19) (5a3d16d)\n- docs: record factual changes for firmware-build-195 [skip ci] (45b9d7f)\n- Keystone firmware 1.11.18: verify native HomePod LightBulb command outcomes (1792584)\n- docs: record factual changes for build-127 [skip ci] (792e52a)",
+      "downloadURL": "https://github.com/soum91/keystone/releases/download/build-129/Keystone-1.0.129-build-129.ipa",
+      "size": 2468385,
       "appPermissions": {}
     },
     {
