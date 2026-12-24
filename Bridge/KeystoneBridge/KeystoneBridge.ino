@@ -31,7 +31,7 @@
 #include "TuyaLan.h"
 #include "Display.h"
 
-#define FW_VERSION "1.11.21"
+#define FW_VERSION "1.11.22"
 #include <esp_system.h>
 #if __has_include("esp_bt.h")
 #include "esp_bt.h"
@@ -1767,6 +1767,13 @@ void setup() {
       new Characteristic::Manufacturer("soum91");
       new Characteristic::Model("Keystone Bridge");
     new screen::HomeSwitch();
+  new SpanAccessory(65021);
+    new Service::AccessoryInformation();
+      new Characteristic::Identify();
+      new Characteristic::Name("Restart Bridge");
+      new Characteristic::Manufacturer("soum91");
+      new Characteristic::Model("Keystone Bridge");
+    new screen::RestartSwitch();
   cam::addAccessory(used);
 #ifdef HAS_GOVEE
   if (enGovee) govee::addAccessory(used);

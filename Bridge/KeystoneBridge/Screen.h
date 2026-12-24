@@ -462,6 +462,20 @@ struct HomeSwitch : Service::Switch {
   void loop() override { if (on->getVal() != (int)cfg.on && on->timeVal() > 2000) on->setVal(cfg.on); }
 };
 
+// "Restart Bridge" in Apple Home: works from anywhere through the HomePod (your home hub), even when
+// the relay is down. Turning it on restarts the bridge, which frees memory so the relay reconnects.
+struct RestartSwitch : Service::Switch {
+  SpanCharacteristic *on;
+  RestartSwitch() : Service::Switch() {
+    on = new Characteristic::On(false);
+    new Characteristic::Name("Restart Bridge");
+  }
+  boolean update() override {
+    if (on->getNewVal()) { logEvent("Restart asked from Apple Home"); pendingAction = 1; }
+    return true;
+  }
+};
+
 static void handleAdmin() {
   if (!adminOK()) return deny();
   JsonDocument d;

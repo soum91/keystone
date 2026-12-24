@@ -46,6 +46,7 @@ static uint32_t lastReplyBytes = 0, lastReplyMs = 0;            // the last answ
 // heap to 4 KB during relay startup. Protect HomeKit's Wi-Fi and main worker
 // rather than exhausting the heap for remote access.
 static constexpr uint32_t RELAY_CONNECT_MIN_FREE = 64u * 1024u;
+static uint32_t pausedSince = 0;   // when the connect-time memory pause began
 static constexpr uint32_t RELAY_CONNECT_MIN_BLOCK = 36u * 1024u;
 static constexpr uint32_t RELAY_ACTIVE_MIN_FREE = 40u * 1024u;
 static constexpr uint32_t RELAY_ACTIVE_MIN_BLOCK = 22u * 1024u;
@@ -218,8 +219,14 @@ static void poll() {
     if (freeNow < RELAY_CONNECT_MIN_FREE || blockNow < RELAY_CONNECT_MIN_BLOCK) {
       // This is an intentional safety pause, not an MQTT authentication fault.
       // Retain relay identity and keys; reconnect as soon as real headroom returns.
-      if (!memoryPaused) ++pausedLowMemory;
+      if (!memoryPaused) { ++pausedLowMemory; pausedSince = millis(); }
       memoryPaused = true;
+      // Memory this fragmented rarely comes back on its own. After 20 minutes paused, restart once
+      // (never within 6 hours of the last start, so a bridge that boots short of memory can't loop).
+      if (pausedSince && millis() - pausedSince > 20UL * 60UL * 1000UL && millis() > 6UL * 3600UL * 1000UL) {
+        logEvent("Relay paused 20 min for memory, restarting to free it");
+        screen::pendingAction = 1;
+      }
       memoryFreeAtPause = freeNow;
       memoryBlockAtPause = blockNow;
       lastError = "paused: low bridge memory; local control and Apple Home protected";
@@ -227,6 +234,7 @@ static void poll() {
       return;
     }
     memoryPaused = false;
+    pausedSince = 0;
     String cid = "ks-" + id;   // fixed, so the broker keeps this bridge's session and queued requests
     if (!relayHolding) {
       if (!mq.setBufferSize(5120)) {
