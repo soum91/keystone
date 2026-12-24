@@ -1,5 +1,13 @@
 # Changelog
 
+## [firmware-build-200] - 2026-12-24
+
+## Verified changes since firmware-build-199
+
+- Bridge 1.11.22: Restart Bridge switch in Apple Home; auto-restart after 20 min of relay memory pause ([`4af67a6c`](https://github.com/soum91/keystone/commit/4af67a6cfb52ba65b09c00069292d02954cc7401); `Bridge/KeystoneBridge/KeystoneBridge.ino`, `Bridge/KeystoneBridge/Relay.h`, `Bridge/KeystoneBridge/Screen.h`)
+
+[Inspect exact code changes](https://github.com/soum91/keystone/compare/firmware-build-199...firmware-build-200)
+
 ## [firmware-build-199] - 2026-12-13
 
 ## Verified changes since firmware-build-198
