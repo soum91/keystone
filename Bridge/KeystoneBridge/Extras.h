@@ -289,7 +289,7 @@ static void pollPurifier() {
   for (String *dp : {&pur.sw, &pur.pm, &pur.mode, &pur.fan, &pur.lock, &pur.filter, &pur.display}) if (dp->length()) known.push_back(*dp);
   tuya::Conn conn;
   String dps;
-  if (conn.open(pur.ip, pur.id, pur.key, pur.ver)) { dps = conn.query(known); conn.close(); }
+  if (conn.open(pur.ip, pur.id, pur.key, pur.ver, 700)) { dps = conn.query(known); conn.close(); }
   if (!dps.length()) {
     String why = conn.lastError.length() ? conn.lastError : String("no reply");
     if (++ps.fails >= 3) {

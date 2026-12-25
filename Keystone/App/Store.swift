@@ -171,7 +171,17 @@ final class Store: ObservableObject {
             if !viaRelay, !forgotten, let r = i.remote,
                relay == nil || relay?.on != r.on || (r.id != nil && relay?.id != r.id) { await fetchRelay() }
         } catch {
-            let underlying = error.localizedDescription
+            var underlying = error.localizedDescription
+            // The bridge may be alive but too busy (or short of memory) for the full status: ask its tiny health check.
+            if let u = URL(string: "http://\(link.host):\(link.port)/api/health") {
+                var req = URLRequest(url: u); req.timeoutInterval = 3
+                if let (d, _) = try? await URLSession.shared.data(for: req),
+                   let h = try? JSONSerialization.jsonObject(with: d) as? [String: Any], h["ok"] as? Bool == true {
+                    let kb = { (k: String) in ((h[k] as? NSNumber)?.intValue ?? 0) / 1024 }
+                    underlying = "The bridge is up (free memory \(kb("heap")) KB, largest block \(kb("block")) KB, status reply \(kb("infoBytes")) KB), but its full status didn't come back in time."
+                    NetLog.add("health: " + (String(data: d, encoding: .utf8) ?? ""))
+                }
+            }
             // HomeKit connects by Bonjour, but this app previously kept a
             // permanently stale DHCP address. Recover only after an actual
             // authenticated HTTP response from the SAME paired bridge.

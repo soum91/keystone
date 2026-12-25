@@ -31,7 +31,7 @@
 #include "TuyaLan.h"
 #include "Display.h"
 
-#define FW_VERSION "1.11.23"
+#define FW_VERSION "1.11.24"
 #include <esp_system.h>
 #if __has_include("esp_bt.h")
 #include "esp_bt.h"
@@ -1002,6 +1002,7 @@ namespace provision { static String status; }   // Wi-Fi setup progress, drawn b
 #include "TuyaDiscover.h"
 #include "TuyaApply.h"
 static void handleInfo();
+static uint32_t lastInfoBytes = 0;   // size of the last status reply
 namespace control { static void handle(); }
 #include "RemoteOTA.h"
 #include "LocalOTA.h"
@@ -1085,7 +1086,7 @@ static void pollLight(int idx) {
   for (String *dp : {&L.sw, &L.mode, &L.bri, &L.ct, &L.col}) if (dp->length()) known.push_back(*dp);
   tuya::Conn conn;
   String dps;
-  if (conn.open(L.ip, L.id, L.key, L.ver)) {
+  if (conn.open(L.ip, L.id, L.key, L.ver, 700)) {
     dps = conn.query(known);
     conn.close();
   }
@@ -1196,6 +1197,8 @@ static void handleInfo() {
   }
   String out;
   serializeJson(d, out);
+  lastInfoBytes = out.length();
+  if (!out.length()) { respond(503, "{\"error\":\"out of memory building status\"}"); return; }
   respond(200, out);
 }
 
@@ -1358,6 +1361,14 @@ static void handleKsLightsImpl(bool repair) {
   if (restart) { if (viaRelay) screen::pendingAction = 1; else { delay(800); ESP.restart(); } }
 }
 
+static void handleHealth() {
+  String o = String("{\"ok\":true,\"version\":\"") + FW_VERSION + "\",\"uptime\":" + String(millis() / 1000) +
+             ",\"heap\":" + String(ESP.getFreeHeap()) + ",\"minHeap\":" + String(ESP.getMinFreeHeap()) +
+             ",\"block\":" + String(ESP.getMaxAllocHeap()) + ",\"infoBytes\":" + String(lastInfoBytes) +
+             ",\"relay\":\"" + (relay::connected ? String("connected") : relay::lastError) + "\"}";
+  respond(200, o);
+}
+
 static void handleKsLights() { handleKsLightsImpl(false); }
 static void handleKsRepair() { handleKsLightsImpl(true); }
 
@@ -1445,6 +1456,7 @@ static void startNetworkServices() {
     const char *headers[] = {"X-Afterglow-Token", "X-Subwave-Token", "X-Device-Token"};
     server.collectHeaders(headers, 3);
     server.on("/api/info", HTTP_GET, handleInfo);
+    server.on("/api/health", HTTP_GET, handleHealth);
     server.on("/api/claim", HTTP_POST, handleClaim);
     server.on("/api/config", HTTP_POST, handleConfig);
     server.on("/api/ks/lights", HTTP_POST, handleKsLights);
@@ -1535,6 +1547,14 @@ static void netWatch() {
   }
 }
 
+// Answer waiting web and relay requests. Called between every step that talks to a device, because
+// one device that doesn't answer (a light that's off at the wall, a purifier that moved) can hold the
+// loop for seconds, and Keystone gives up after 3 s on Wi-Fi and 10 s through the relay.
+static void serviceNet() {
+  if (serverUp) { server.handleClient(); webBeat = millis(); }
+  relay::poll();
+}
+
 static void worker(void *) {
   size_t next = 0;
   uint32_t lastNet = 0, lastDraw = 0;
@@ -1563,6 +1583,7 @@ static void worker(void *) {
     xSemaphoreGive(stateLock);
     if (c.idx >= 0) {
       mark("light command");
+      serviceNet();
       sendCmd(c);
       continue;
     }
@@ -1570,17 +1591,24 @@ static void worker(void *) {
 #ifdef HAS_GOVEE
     mark("bluetooth"); if (enGovee) govee::tick();
 #endif
+    serviceNet();
     mark("ac"); ac::step();
+    serviceNet();
     mark("camera"); cam::step();
+    serviceNet();
     mark("power strip"); if (strip::step()) continue;
+    serviceNet();
     mark("purifier/ir"); if (runExtras()) continue;
+    serviceNet();
     mark("tv poll"); pollTV();
     mark("timers"); runTimers();
     mark("scenes"); sceneauto::tick();
     mark("bar timers"); runBarTimers();
+    serviceNet();
     mark("bar poll"); pollBar();
     if (!lights.empty()) {
       mark("light poll");
+      serviceNet();
       pollLight(next % lights.size());
       next++;
     }

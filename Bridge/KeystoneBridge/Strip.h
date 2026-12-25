@@ -238,7 +238,7 @@ static void poll() {
   if (cfg.pwDp.length()) known.push_back(cfg.pwDp);
   tuya::Conn conn;
   String dps;
-  if (conn.open(cfg.ip, cfg.id, cfg.key, cfg.ver)) { dps = conn.query(known); conn.close(); }
+  if (conn.open(cfg.ip, cfg.id, cfg.key, cfg.ver, 700)) { dps = conn.query(known); conn.close(); }
   if (!dps.length()) {
     if (++st.fails >= 3) { st.ok = false; st.error = conn.lastError; }
     return;
