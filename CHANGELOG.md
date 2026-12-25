@@ -1,5 +1,13 @@
 # Changelog
 
+## [firmware-build-202] - 2026-12-25
+
+## Verified changes since firmware-build-201
+
+- Bridge 1.11.24: answer requests between device steps so one dead device can't starve Wi-Fi and relay ([`27b51544`](https://github.com/soum91/keystone/commit/27b515444d2398bfb26ebffa686b1d571ff62a4c); `Bridge/KeystoneBridge/Extras.h`, `Bridge/KeystoneBridge/KeystoneBridge.ino`, `Bridge/KeystoneBridge/Strip.h`, and 1 more)
+
+[Inspect exact code changes](https://github.com/soum91/keystone/compare/firmware-build-201...firmware-build-202)
+
 ## [build-130] - 2026-12-25
 
 ## Verified changes since build-129
