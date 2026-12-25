@@ -88,7 +88,11 @@ struct State {
   int pendingMode = -1;
   uint32_t pendingSince = 0, lastSwitch = 0;
   int lastSentMode = -1, lastSentTarget = -1;
+  uint32_t lastSentAt = 0;   // last successful command from the bridge
 };
+// Set by poll() when someone changed the temperature or mode outside the bridge (Equinox away from
+// home, the remote, the panel). Read by netWork() to run Smart right away.
+static bool adoptedSetpoint = false;
 static State st;
 static SemaphoreHandle_t lock;
 static volatile bool wantPoll = true;
@@ -310,6 +314,7 @@ static bool poll() {
     auto num = [&](const char *k, int def) { return s[k].isNull() ? def : (int)String(s[k].as<String>()).toFloat(); };
     xSemaphoreTake(lock, portMAX_DELAY);
     bool wasKnown = st.known, wasOn = st.on;
+    int prevMode = st.mode, prevTarget = st.target;
     st.online = String(dev["offlineState"] | "1") == "1";
     st.on = num("t_power", 0) == 1;
     st.mode = num("t_work_mode", 2);
@@ -338,11 +343,32 @@ static bool poll() {
       }
     }
     if (wasKnown && !wasOn && st.on && cfg.autoOn) st.turboArmed = true;
+    // Outside changes while Smart is on. Equinox can't reach the bridge off home Wi-Fi, so it sends the
+    // new set temperature to the AC itself; the bridge picks it up here instead of fighting it with the
+    // old setpoint. Ignored right after the bridge's own commands and on a mode change (some units
+    // swap to a remembered per-mode temperature when the mode changes).
+    bool quiet = !st.lastSentAt || millis() - st.lastSentAt > 90000UL;
+    int idle = cfg.heatSupported ? 1 : 0;
+    String outside;
+    if (wasKnown && wasOn && st.on && cfg.autoOn && quiet) {
+      if (st.mode == prevMode && (st.mode == 1 || st.mode == 2) && st.target != prevTarget && st.target != st.lastSentTarget) {
+        cfg.setpoint = toC(st.target, st.fahrenheit);
+        st.lastSentTarget = st.target;
+        adoptedSetpoint = true;
+        outside = "Smart Auto: set temperature changed outside the bridge, now " + String(cfg.setpoint, 1) + "C";
+      } else if (st.mode != prevMode && st.mode != 2 && st.mode != idle && st.mode != st.lastSentMode) {
+        // Dry, fan or the unit's own Auto picked on the remote/panel/Equinox: that's a manual override.
+        cfg.autoOn = false;
+        st.turboArmed = false;
+        outside = "Smart Auto: another mode was picked outside the bridge, Smart off";
+      }
+    }
     if (!st.on) { st.turboArmed = false; st.turboActive = false; st.turboSeenOn = false; st.turboStartup = false; st.turboMode = -1; }
     st.known = true;
     st.polledAt = millis();
     st.error = "";
     xSemaphoreGive(lock);
+    if (outside.length()) { saveAuto(); logEvent(outside); }
     return true;
   }
   st.error = "AC not in this ConnectLife account";
@@ -359,6 +385,7 @@ static bool send(const std::vector<std::pair<String, int>> &kv) {
   String out, err;
   bool ok = gateway(false, p, out, err);
   if (!ok) { st.error = err; logEvent("AC: " + err); }
+  else st.lastSentAt = millis();
   return ok;
 }
 
@@ -383,7 +410,7 @@ static void runAuto(bool userAction) {
   float roomU = isnan(room) ? NAN : (f ? room * 9 / 5 + 32 : room);
   int wanted = inSmart ? st.mode : 2;
   if (isfinite(roomU)) {
-    if (st.turboArmed && roomU != set) wanted = roomU > set ? 2 : idleMode;
+    if (st.turboArmed && fabsf(roomU - set) >= 1.0f) wanted = roomU > set ? 2 : idleMode;
     else if (roomU >= set + band) wanted = 2;
     else if (roomU <= set - band) wanted = idleMode;
     else if (!inSmart) wanted = roomU >= set ? 2 : idleMode;
@@ -504,7 +531,11 @@ static void netWork(const Cmd &c, bool have) {
   }
   wantPoll = false;
   lastPoll = millis();
-  if (poll()) runAuto(false);
+  if (poll()) {
+    bool outside = adoptedSetpoint;
+    adoptedSetpoint = false;
+    runAuto(outside);   // an outside set-temperature change counts as the person's own action
+  }
 }
 
 // ---------------------------------------------------------------------------------------------
