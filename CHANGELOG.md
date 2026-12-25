@@ -1,5 +1,13 @@
 # Changelog
 
+## [firmware-build-201] - 2026-12-25
+
+## Verified changes since firmware-build-200
+
+- Bridge 1.11.23: Smart Auto follows outside set-temp changes instead of fighting them ([`82d26585`](https://github.com/soum91/keystone/commit/82d265852eae5673ce26e3080812e50595a498e8); `Bridge/KeystoneBridge/AC.h`, `Bridge/KeystoneBridge/KeystoneBridge.ino`)
+
+[Inspect exact code changes](https://github.com/soum91/keystone/compare/firmware-build-200...firmware-build-201)
+
 ## [firmware-build-200] - 2026-12-24
 
 ## Verified changes since firmware-build-199
