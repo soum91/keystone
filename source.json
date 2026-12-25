@@ -20,6 +20,15 @@
       "screenshotURLs": [],
       "versions": [
         {
+          "version": "1.0.130",
+          "buildVersion": "130",
+          "date": "2026-12-25T19:41:50Z",
+          "localizedDescription": "- Bridge 1.11.24: answer requests between device steps so one dead device can't starve Wi-Fi and relay (27b5154)\n- docs: record factual changes for firmware-build-201 [skip ci] (07f97bf)\n- Bridge 1.11.23: Smart Auto follows outside set-temp changes instead of fighting them (82d2658)\n- docs: record factual changes for firmware-build-200 [skip ci] (89c69fd)\n- Bridge 1.11.22: Restart Bridge switch in Apple Home; auto-restart after 20 min of relay memory pause (4af67a6)\n- docs: record factual changes for firmware-build-199 [skip ci] (0727c15)\n- Bridge 1.11.21: log every Apple Home / Siri light command in Activity (3b282a1)\n- docs: record factual changes for build-129 [skip ci] (9b60bbc)",
+          "downloadURL": "https://github.com/soum91/keystone/releases/download/build-130/Keystone-1.0.130-build-130.ipa",
+          "size": 2473573,
+          "minOSVersion": "17.0"
+        },
+        {
           "version": "1.0.129",
           "buildVersion": "129",
           "date": "2026-12-13T03:00:43Z",
@@ -234,22 +243,13 @@
           "downloadURL": "https://github.com/soum91/keystone/releases/download/build-62/Keystone-1.0.0-build-62.ipa",
           "size": 2048142,
           "minOSVersion": "17.0"
-        },
-        {
-          "version": "1.0.0.61",
-          "buildVersion": "61",
-          "date": "2026-11-22T18:27:07Z",
-          "localizedDescription": "- Keystone app: display HomeKit secure-session state and recovery diagnostics (df063c7)\n- HomeSpan: recover one prolonged HomeKit session loss; disable Wi-Fi modem sleep and expose diagnostics (f936543)\n- docs: record factual changes for firmware-build-162 [skip ci] (4790cc8)\n- docs: record factual changes for firmware-build-161 [skip ci] (41447b3)\n- docs: record factual changes for firmware-build-160 [skip ci] (c0ed1c0)\n- Govee fallback: remember named BLE address for iOS-pinned sensor (c34dd45)\n- docs: record factual changes for build-60 [skip ci] (8554ff2)\n- Fix DewPoint feed expiry: never reuse older local BLE validity for stale phone data (4d8aff4)",
-          "downloadURL": "https://github.com/soum91/keystone/releases/download/build-61/Keystone-1.0.0-build-61.ipa",
-          "size": 2036141,
-          "minOSVersion": "17.0"
         }
       ],
-      "version": "1.0.129",
-      "versionDate": "2026-12-13T03:00:43Z",
-      "versionDescription": "- Fix build: brightness parameter (cef200d)\n- Keystone: Siri and Shortcuts control the lights through the bridge (43c681e)\n- docs: record factual changes for socket-build-14 [skip ci] (26a060a)\n- Surge: rebuild only when Surge changes, and label rebuilds honestly (b57e4f6)\n- docs: record factual changes for firmware-build-198 [skip ci] (678dc27)\n- Bridge 1.11.20: recover the purifier after a Wi-Fi/router change (8adb765)\n- docs: record factual changes for firmware-build-197 [skip ci] (5b5383d)\n- Align bridge Smart Turbo with directional 3°C overshoot and cold-start demand (8d8c345)\n- docs: record factual changes for firmware-build-196 [skip ci] (b5f017e)\n- Protect Keystone bridge from relay-induced low-heap crashes (firmware 1.11.19) (5a3d16d)\n- docs: record factual changes for firmware-build-195 [skip ci] (45b9d7f)\n- Keystone firmware 1.11.18: verify native HomePod LightBulb command outcomes (1792584)\n- docs: record factual changes for build-127 [skip ci] (792e52a)",
-      "downloadURL": "https://github.com/soum91/keystone/releases/download/build-129/Keystone-1.0.129-build-129.ipa",
-      "size": 2468385,
+      "version": "1.0.130",
+      "versionDate": "2026-12-25T19:41:50Z",
+      "versionDescription": "- Bridge 1.11.24: answer requests between device steps so one dead device can't starve Wi-Fi and relay (27b5154)\n- docs: record factual changes for firmware-build-201 [skip ci] (07f97bf)\n- Bridge 1.11.23: Smart Auto follows outside set-temp changes instead of fighting them (82d2658)\n- docs: record factual changes for firmware-build-200 [skip ci] (89c69fd)\n- Bridge 1.11.22: Restart Bridge switch in Apple Home; auto-restart after 20 min of relay memory pause (4af67a6)\n- docs: record factual changes for firmware-build-199 [skip ci] (0727c15)\n- Bridge 1.11.21: log every Apple Home / Siri light command in Activity (3b282a1)\n- docs: record factual changes for build-129 [skip ci] (9b60bbc)",
+      "downloadURL": "https://github.com/soum91/keystone/releases/download/build-130/Keystone-1.0.130-build-130.ipa",
+      "size": 2473573,
       "appPermissions": {}
     },
     {
