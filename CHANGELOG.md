@@ -1,5 +1,16 @@
 # Changelog
 
+## [build-130] - 2026-12-25
+
+## Verified changes since build-129
+
+- Bridge 1.11.24: answer requests between device steps so one dead device can't starve Wi-Fi and relay ([`27b51544`](https://github.com/soum91/keystone/commit/27b515444d2398bfb26ebffa686b1d571ff62a4c); `Bridge/KeystoneBridge/Extras.h`, `Bridge/KeystoneBridge/KeystoneBridge.ino`, `Bridge/KeystoneBridge/Strip.h`, and 1 more)
+- Bridge 1.11.23: Smart Auto follows outside set-temp changes instead of fighting them ([`82d26585`](https://github.com/soum91/keystone/commit/82d265852eae5673ce26e3080812e50595a498e8); `Bridge/KeystoneBridge/AC.h`, `Bridge/KeystoneBridge/KeystoneBridge.ino`)
+- Bridge 1.11.22: Restart Bridge switch in Apple Home; auto-restart after 20 min of relay memory pause ([`4af67a6c`](https://github.com/soum91/keystone/commit/4af67a6cfb52ba65b09c00069292d02954cc7401); `Bridge/KeystoneBridge/KeystoneBridge.ino`, `Bridge/KeystoneBridge/Relay.h`, `Bridge/KeystoneBridge/Screen.h`)
+- Bridge 1.11.21: log every Apple Home / Siri light command in Activity ([`3b282a1c`](https://github.com/soum91/keystone/commit/3b282a1cac72d158ad394d04127fbd1fc20d6a7c); `Bridge/KeystoneBridge/KeystoneBridge.ino`)
+
+[Inspect exact code changes](https://github.com/soum91/keystone/compare/build-129...build-130)
+
 ## [firmware-build-201] - 2026-12-25
 
 ## Verified changes since firmware-build-200
