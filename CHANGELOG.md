@@ -1,5 +1,13 @@
 # Changelog
 
+## [firmware-build-203] - 2026-12-27
+
+## Verified changes since firmware-build-202
+
+- Bridge 1.11.25: report when Smart Auto last ran and what it decided ([`c5d67052`](https://github.com/soum91/keystone/commit/c5d67052b00c8cda33732500a3a02dae10c6e060); `Bridge/KeystoneBridge/AC.h`, `Bridge/KeystoneBridge/KeystoneBridge.ino`)
+
+[Inspect exact code changes](https://github.com/soum91/keystone/compare/firmware-build-202...firmware-build-203)
+
 ## [firmware-build-202] - 2026-12-25
 
 ## Verified changes since firmware-build-201
