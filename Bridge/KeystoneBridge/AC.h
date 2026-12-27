@@ -399,8 +399,15 @@ static float roomC() {
   return st.indoorC;
 }
 
+// When Smart last actually evaluated, and what it concluded: reported in /api/info so Equinox can tell
+// a bridge that's connected but not running Smart from one that is.
+static uint32_t autoRanAt = 0;
+static String autoNote = "not run yet";
+
 static void runAuto(bool userAction) {
-  if (!cfg.autoOn || !st.known || !st.online || !st.on) return;
+  if (!cfg.autoOn) { autoNote = "Smart off"; return; }
+  if (!st.known || !st.online || !st.on) { autoNote = !st.known ? "no AC reading yet" : !st.online ? "AC offline" : "AC off"; return; }
+  autoRanAt = millis();
   bool f = st.fahrenheit;
   int set = fromC(cfg.setpoint, f);
   float band = f ? cfg.band * 9 / 5 : cfg.band;
@@ -415,6 +422,8 @@ static void runAuto(bool userAction) {
     else if (roomU <= set - band) wanted = idleMode;
     else if (!inSmart) wanted = roomU >= set ? 2 : idleMode;
   }
+  autoNote = String(isfinite(roomU) ? "room " + String(room, 1) + "C" : String("no room reading")) +
+             ", wants " + (wanted == 2 ? "cool" : wanted == 1 ? "heat" : "fan") + ", set " + String(cfg.setpoint, 1) + "C";
   std::vector<std::pair<String, int>> props;
   int newMode = -1;
   uint32_t now = millis();
@@ -693,6 +702,8 @@ static void info(JsonDocument &d) {
   JsonObject s = a["auto"].to<JsonObject>();
   s["enabled"] = cfg.autoOn; s["setpoint"] = cfg.setpoint; s["band"] = cfg.band; s["source"] = cfg.roomAC ? "ac" : "govee";
   if (st.lastSwitch) s["lastSwitchAgo"] = (int)((millis() - st.lastSwitch) / 1000);
+  if (autoRanAt) s["ranAgo"] = (int)((millis() - autoRanAt) / 1000);
+  s["note"] = autoNote;
 }
 
 }  // namespace ac
