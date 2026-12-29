@@ -8,7 +8,10 @@ namespace sceneauto {
 struct RuleEntry {
   String id, name, event, condition, acAction;
   Rule lightAction;
-  bool isAC = false, window = false, onlyCloudy = false;
+  bool isAC = false, window = false, onlyCloudy = false, dark = false;
+  int minSignal = 0;                 // Wi-Fi room trigger: phone signal at least this (dBm); 0 = any join
+  int8_t roomIn = -1, roomCount = 0; // room presence state for minSignal rules
+  uint32_t weakSince = 0;
   int at = 1140, offset = 0, cloud = 75, from = 1080, to = 1380, fade = 0;
   float threshold = 25, conditionTemp = 25;
   int lastDay = -1;
@@ -63,6 +66,9 @@ static void parseRules(const String &json, std::vector<RuleEntry> &out, bool ac)
     r.condition = item["condition"] | "";
     r.conditionTemp = item["conditionTemp"] | 25.0f;
     r.fade = constrain(item["fade"] | 0, 0, 1800);
+    r.dark = item["dark"] | false;
+    r.minSignal = item["minSignal"] | 0;
+    if (r.minSignal) r.minSignal = constrain(r.minSignal, -95, -20);
     if (ac) {
       serializeJson(item["ac"], r.acAction);
     } else {
@@ -72,6 +78,7 @@ static void parseRules(const String &json, std::vector<RuleEntry> &out, bool ac)
     // Preserve trigger state when the app pushes an unchanged rule.
     for (const auto &old : out) if (old.id == r.id && old.event == r.event) {
       r.lastDay = old.lastDay; r.lastState = old.lastState; r.lastRunMs = old.lastRunMs;
+      if (old.minSignal == r.minSignal) { r.roomIn = old.roomIn; r.roomCount = old.roomCount; r.weakSince = old.weakSince; }
       break;
     }
     if (fresh.size() < 20) fresh.push_back(r);
@@ -107,7 +114,7 @@ static int sunMinute(bool dusk) {
 static bool needsWeather() {
   auto uses = [](const RuleEntry &r) {
     return r.event == "cloudy" || r.event == "outsideAbove" || r.event == "outsideBelow" ||
-           r.onlyCloudy || r.condition == "outsideAbove" || r.condition == "outsideBelow";
+           r.onlyCloudy || r.dark || r.condition == "outsideAbove" || r.condition == "outsideBelow";
   };
   for (const auto &r : lightRules) if (uses(r)) return true;
   for (const auto &r : acRules) if (uses(r)) return true;
@@ -157,6 +164,35 @@ static float reading(const String &type) {
   return outdoorC;
 }
 
+// Current sun elevation in degrees (NOAA), NAN without a Home location or clock.
+static double sunElevation() {
+  if (!isfinite(lat) || !isfinite(lon) || time(nullptr) < 1700000000) return NAN;
+  time_t now = time(nullptr);
+  struct tm t;
+  gmtime_r(&now, &t);
+  const double pi = 3.141592653589793;
+  double hour = t.tm_hour + t.tm_min / 60.0 + t.tm_sec / 3600.0;
+  double gamma = 2 * pi / (t.tm_year % 4 == 0 ? 366.0 : 365.0) * (t.tm_yday + (hour - 12) / 24.0);
+  double eq = 229.18 * (0.000075 + 0.001868 * cos(gamma) - 0.032077 * sin(gamma)
+                        - 0.014615 * cos(2 * gamma) - 0.040849 * sin(2 * gamma));
+  double dec = 0.006918 - 0.399912 * cos(gamma) + 0.070257 * sin(gamma)
+               - 0.006758 * cos(2 * gamma) + 0.000907 * sin(2 * gamma)
+               - 0.002697 * cos(3 * gamma) + 0.00148 * sin(3 * gamma);
+  double solarMin = hour * 60 + eq + 4 * lon;
+  double ha = (solarMin / 4 - 180) * pi / 180;
+  double phi = lat * pi / 180;
+  double cosZ = sin(phi) * sin(dec) + cos(phi) * cos(dec) * cos(ha);
+  return 90 - acos(constrain(cosZ, -1.0, 1.0)) * 180 / pi;
+}
+
+// "Actually dark": sun under 1° (about sunset), or under 6° (roughly 40 minutes earlier) when
+// the sky is at least 85% overcast. Without a Home location the condition can't be judged and passes.
+static bool isDark() {
+  double e = sunElevation();
+  if (!isfinite(e)) return true;
+  return e < ((weatherFresh() && cloudCover >= 85) ? 6.0 : 1.0);
+}
+
 static bool tempTest(const String &kind, float value, float threshold, bool releasing = false) {
   if (!isfinite(value)) return false;
   if (kind.endsWith("Above")) return value >= threshold - (releasing ? 0.5f : 0.0f);
@@ -166,6 +202,7 @@ static bool tempTest(const String &kind, float value, float threshold, bool rele
 
 static bool conditions(const RuleEntry &r) {
   if (!inWindow(r.window, r.from, r.to)) return false;
+  if (r.dark && !isDark()) return false;
   if (r.onlyCloudy && (!weatherFresh() || cloudCover < r.cloud)) return false;
   if (r.condition == "roomAbove" || r.condition == "roomBelow" ||
       r.condition == "outsideAbove" || r.condition == "outsideBelow") {
