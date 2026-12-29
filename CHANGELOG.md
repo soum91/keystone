@@ -1,5 +1,13 @@
 # Changelog
 
+## [firmware-build-204] - 2026-12-29
+
+## Verified changes since firmware-build-203
+
+- Bridge 1.11.25: Wi-Fi presence trigger (arrive/leave scenes from the router's client list) ([`b7dcf4f7`](https://github.com/soum91/keystone/commit/b7dcf4f79c9a1ca0ee27e6fae9ed19a8bc4b0cd8); `Bridge/KeystoneBridge/KeystoneBridge.ino`, `Bridge/KeystoneBridge/Presence.h`)
+
+[Inspect exact code changes](https://github.com/soum91/keystone/compare/firmware-build-203...firmware-build-204)
+
 ## [firmware-build-203] - 2026-12-27
 
 ## Verified changes since firmware-build-202
