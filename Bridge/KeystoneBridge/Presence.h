@@ -75,36 +75,63 @@ static void roomStep(bool here, bool fresh, int sig) {
   }
 }
 
+static bool stationOk = true;          // router plugin v34+ has the cheap "station" lookup
+static uint32_t stationRetryAt = 0;
+
 static void poll() {
   if (!router::configured() || !wanted()) return;
   if ((int32_t)(millis() - nextPoll) < 0) return;
-  nextPoll = millis() + (roomRules() ? 8000UL : 30000UL);
+  if (!stationOk && (int32_t)(millis() - stationRetryAt) >= 0) stationOk = true;   // plugin may have been updated
+  bool fast = roomRules() && phoneMac.length() && stationOk;
+  nextPoll = millis() + (fast ? 10000UL : 30000UL);
   if (ESP.getMaxAllocHeap() < 20000) { lastError = "low memory"; return; }
-  String out;
-  if (router::call("clients", "{}", out, 5000) != 200) { lastError = router::lastError; return; }
-  JsonDocument filter;
-  filter["c"][0]["m"] = true; filter["c"][0]["i"] = true; filter["c"][0]["evidence"] = true;
-  filter["c"][0]["s"] = true; filter["c"][0]["a"] = true;
-  JsonDocument d;
-  if (deserializeJson(d, out, DeserializationOption::Filter(filter))) { lastError = "bad router reply"; return; }
-  out = String();
   bool here = false, fresh = false;
   int sig = 0;
-  for (JsonObject c : d["c"].as<JsonArray>()) {
-    String m = c["m"] | "", ip = c["i"] | "", ev = c["evidence"] | "";
-    if (!phoneMac.length() && phoneIp.length() && ip == phoneIp) {   // learn which device is the phone
-      phoneMac = m; prefs.putString("pr_mac", phoneMac);
-      logEvent("Wi-Fi presence: this phone is " + m);
+  String out;
+  if (phoneMac.length() && stationOk) {
+    // One device, one iwinfo call on the router: well under a second, tiny reply.
+    if (router::call("station", "{\"mac\":\"" + phoneMac + "\"}", out, 2500) != 200) {
+      if (router::lastError == "plugin isn't on the router") {
+        stationOk = false; stationRetryAt = millis() + 30UL * 60UL * 1000UL;
+        logEvent("Wi-Fi presence: router plugin is older than v34, using the slow client list every 30 s");
+      } else lastError = router::lastError;
+      return;
     }
-    if (phoneMac.length() && m == phoneMac && (ev == "associated" || ev == "driver")) {
-      here = true;
-      sig = c["s"] | 0;
-      lastAge = c["a"].is<int>() ? c["a"].as<int>() : -1;
+    JsonDocument d;
+    if (deserializeJson(d, out)) { lastError = "bad router reply"; return; }
+    if (d["error"].is<const char *>()) { lastError = d["error"].as<String>(); return; }
+    here = d["here"] | false;
+    if (here) {
+      sig = d["s"] | 0;
+      lastAge = d["a"].is<int>() ? d["a"].as<int>() : -1;
       fresh = sig != 0 && (lastAge < 0 || lastAge <= 15000);
       if (sig) lastSignal = sig;
     }
+  } else {
+    if (router::call("clients", "{}", out, 5000) != 200) { lastError = router::lastError; return; }
+    JsonDocument filter;
+    filter["c"][0]["m"] = true; filter["c"][0]["i"] = true; filter["c"][0]["evidence"] = true;
+    filter["c"][0]["s"] = true; filter["c"][0]["a"] = true;
+    JsonDocument d;
+    if (deserializeJson(d, out, DeserializationOption::Filter(filter))) { lastError = "bad router reply"; return; }
+    out = String();
+    for (JsonObject c : d["c"].as<JsonArray>()) {
+      String m = c["m"] | "", ip = c["i"] | "", ev = c["evidence"] | "";
+      if (!phoneMac.length() && phoneIp.length() && ip == phoneIp) {   // learn which device is the phone
+        phoneMac = m; prefs.putString("pr_mac", phoneMac);
+        logEvent("Wi-Fi presence: this phone is " + m);
+      }
+      if (phoneMac.length() && m == phoneMac && (ev == "associated" || ev == "driver")) {
+        here = true;
+        sig = c["s"] | 0;
+        lastAge = c["a"].is<int>() ? c["a"].as<int>() : -1;
+        fresh = sig != 0 && (lastAge < 0 || lastAge <= 15000);
+        if (sig) lastSignal = sig;
+      }
+    }
   }
-  lastError = phoneMac.length() ? "" : "phone not identified yet (open Afterglow at home)";
+  lastError = phoneMac.length() ? (stationOk || !roomRules() ? "" : "update the router plugin for the room trigger")
+                                : "phone not identified yet (open Afterglow at home)";
   if (!phoneMac.length()) return;
   if (here) lastSeen = millis(); else lastAge = -1;
   roomStep(here, fresh, sig);
@@ -129,6 +156,6 @@ static void info(JsonDocument &d) {
   if (lastError.length()) o["error"] = lastError;
 }
 
-static void forget() { phoneMac = ""; prefs.remove("pr_mac"); state = -1; }
+static void forget() { phoneMac = ""; prefs.remove("pr_mac"); state = -1; stationOk = true; }
 
 }  // namespace presence
