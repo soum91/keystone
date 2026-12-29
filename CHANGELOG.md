@@ -1,5 +1,13 @@
 # Changelog
 
+## [firmware-build-205] - 2026-12-29
+
+## Verified changes since firmware-build-204
+
+- Bridge 1.11.26: room-level Wi-Fi trigger from phone signal strength, and 'only when dark' condition from the real sun position ([`49638e53`](https://github.com/soum91/keystone/commit/49638e53f318175c27278cf7e4a97d417d58588f); `Bridge/KeystoneBridge/Automation.h`, `Bridge/KeystoneBridge/KeystoneBridge.ino`, `Bridge/KeystoneBridge/Presence.h`)
+
+[Inspect exact code changes](https://github.com/soum91/keystone/compare/firmware-build-204...firmware-build-205)
+
 ## [firmware-build-204] - 2026-12-29
 
 ## Verified changes since firmware-build-203
