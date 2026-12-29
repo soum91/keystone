@@ -1009,6 +1009,7 @@ namespace control { static void handle(); }
 #include "Relay.h"
 #include "Provision.h"
 #include "Router.h"
+#include "Presence.h"
 #include "Control.h"
 
 // Drop switched-off devices from memory before Home's accessories are built (their saved settings stay).
@@ -1178,6 +1179,7 @@ static void handleInfo() {
   relay::info(d);
   remoteota::info(d);
   router::info(d);
+  presence::info(d);
   d["auth"] = screen::adminOK();
   d["features"]["ac"] = acEnabled; d["features"]["cam"] = camEnabled;
   for (auto &f : features) d["features"][f.key] = *f.flag;   // does the bridge know the phone asking? (false after a reset)
@@ -1214,6 +1216,7 @@ static void handleClaim() {
 
 static void handleConfig() {
   if (!authorized()) { server.send(401, "application/json", "{\"error\":\"unauthorized\"}"); return; }
+  presence::notePhone(server.client().remoteIP().toString());   // the phone Afterglow runs on, for Wi-Fi presence
   String body = server.arg("plain");
   std::vector<Light> fresh;
   if (!parseConfig(body, fresh, false)) { server.send(400, "application/json", "{\"error\":\"bad json\"}"); return; }
@@ -1603,6 +1606,8 @@ static void worker(void *) {
     mark("tv poll"); pollTV();
     mark("timers"); runTimers();
     mark("scenes"); sceneauto::tick();
+    serviceNet();
+    mark("presence"); presence::poll();
     mark("bar timers"); runBarTimers();
     serviceNet();
     mark("bar poll"); pollBar();
@@ -1723,6 +1728,7 @@ void setup() {
   cam::load();
   relay::begin();
   router::begin();
+  presence::begin();
   applyFeatures();
 #ifdef HAS_GOVEE
   if (!setupOnly && enGovee) govee::begin();
