@@ -1,5 +1,13 @@
 # Changelog
 
+## [firmware-build-206] - 2026-12-29
+
+## Verified changes since firmware-build-205
+
+- Bridge 1.11.27: room trigger polls the router's cheap per-device 'station' lookup every 10 s instead of the full client list every 8 s, which was blocking the bridge; falls back to the client list every 30 s on older router plugins ([`e1f9cbcc`](https://github.com/soum91/keystone/commit/e1f9cbcc42f4466999ca341cf11738fe4c269092); `Bridge/KeystoneBridge/KeystoneBridge.ino`, `Bridge/KeystoneBridge/Presence.h`)
+
+[Inspect exact code changes](https://github.com/soum91/keystone/compare/firmware-build-205...firmware-build-206)
+
 ## [firmware-build-205] - 2026-12-29
 
 ## Verified changes since firmware-build-204
