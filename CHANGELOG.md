@@ -1,5 +1,13 @@
 # Changelog
 
+## [firmware-build-207] - 2027-01-01
+
+## Verified changes since firmware-build-206
+
+- Bridge 1.11.28: Smart keeps a changed set temperature until the AC reports the matching mode, resending cool/heat every 75 s instead of trying once ([`6af9ace1`](https://github.com/soum91/keystone/commit/6af9ace110aa5767d187a1e81e295475c64c85ed); `.github/workflows/bridge.yml`, `Bridge/KeystoneBridge/AC.h`, `Bridge/KeystoneBridge/Automation.h`, and 4 more)
+
+[Inspect exact code changes](https://github.com/soum91/keystone/compare/firmware-build-206...firmware-build-207)
+
 ## [firmware-build-206] - 2026-12-29
 
 ## Verified changes since firmware-build-205
