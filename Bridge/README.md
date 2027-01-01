@@ -80,10 +80,15 @@ the iPhone, where Core Location detects crossing a selected geofence.
 The solar schedule uses the UTC offset last sent by an app. Reopen Afterglow or Equinox after a daylight
 saving time change to synchronize the offset.
 
-When Smart Auto is turned on or the AC powers on with Smart Auto enabled, Keystone also applies a one-time
-Turbo startup if the room is at least 5°C away from the setpoint in the cooling or heating direction and
-ConnectLife reports Turbo support. It turns Turbo off and restores Auto fan speed when the room reaches
-the setpoint. Changing Smart to a different operating mode cancels this temporary boost.
+Smart switches between cool and heat right away when the set temperature is changed and the room is at least
+1°C on the other side of it, and by itself once the room has been past the band for 5 minutes (at least 10
+minutes after the previous switch). A switch counts only once the AC reports the new mode; until then it is
+sent again. The decisions are in `KeystoneBridge/SmartCore.h`, tested by `tests/smart_core_test.cpp`.
+
+When Smart is turned on or the AC powers on with Smart enabled, Keystone also starts Turbo once if the room is
+at least 1°C away from the set temperature in the direction it is running, ConnectLife reports Turbo support and
+Sleep is off. Turbo makes the AC move its own set temperature (16°C in cool); Smart ignores that number, turns
+Turbo off half a band past its own set temperature (at most 3°C) and puts the set temperature back.
 This applies only to Equinox's Smart mode. The AC's native Auto mode never starts the boost,
 and leaving Smart does not force the next mode's fan speed.
 

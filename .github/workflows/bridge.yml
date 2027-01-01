@@ -28,6 +28,11 @@ jobs:
         with:
           fetch-depth: 0
 
+      - name: Test Smart against a simulated AC
+        run: |
+          g++ -std=c++17 -Wall -Wextra Bridge/tests/smart_core_test.cpp -o "$RUNNER_TEMP/smart-core-test"
+          "$RUNNER_TEMP/smart-core-test"
+
       - name: Install arduino-cli
         uses: arduino/setup-arduino-cli@v2
 

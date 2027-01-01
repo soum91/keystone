@@ -241,7 +241,7 @@ static String acProps(const RuleEntry &r) {
   }
   if (a["tempC"].is<float>()) {
     float t = a["tempC"].as<float>();
-    if (ac::cfg.autoOn) ac::cfg.setpoint = t;
+    if (ac::cfg.autoOn) { ac::cfg.setpoint = t; ac::saveAuto(); }
     else p += ",t_temp=" + String(ac::fromC(t, ac::st.fahrenheit));
   }
   if (a["fan"].is<int>()) p += ",t_fan_speed=" + String(a["fan"].as<int>());

@@ -6,13 +6,16 @@
 //   Cool / Heat  -> the unit's own mode with that target
 //   Auto         -> Smart Auto: cool above the cooling threshold, heat below the heating threshold,
 //                   using the Govee sensor when it's fresh (the AC's own sensor otherwise), with the same
-//                   5 minute confirm and 30 minute minimum dwell as Equinox, and never a repeated command.
+//                   5 minute confirm and 10 minute minimum between automatic switches. The decisions live in
+//                   SmartCore.h and are tested against a simulated AC (Bridge/tests). A command is repeated
+//                   only while the AC doesn't report having carried it out.
 // Network calls run on their own task, so a slow cloud never holds up the lights.
 #pragma once
 #include <WiFiClientSecure.h>
 #include <mbedtls/pk.h>
 #include <mbedtls/sha256.h>
 #include <mbedtls/base64.h>
+#include "SmartCore.h"
 
 namespace ac {
 
@@ -72,23 +75,12 @@ static void saveAuto() {
 // ---------------------------------------------------------------------------------------------
 // Live state
 
-struct State {
-  bool known = false, online = false, on = false, fahrenheit = false;
-  int mode = 2;          // 0 fan, 1 heat, 2 cool, 3 dry, 4 auto (unit's own)
-  int target = 22;       // in the unit's scale
+// What the AC reports plus Smart's bookkeeping (smart::Mem), and what only the bridge needs.
+struct State : smart::Mem {
   float indoorC = NAN;
   int fan = 0;
-  bool turboSupported = false;
-  bool turboActive = false, turboArmed = false;
-  bool turboSeenOn = false, turboStartup = false;
-  int turboMode = -1;
   uint32_t polledAt = 0;
   String error;
-  // Smart Auto bookkeeping
-  int pendingMode = -1;
-  uint32_t pendingSince = 0, lastSwitch = 0;
-  int lastSentMode = -1, lastSentTarget = -1;
-  uint32_t lastSentAt = 0;   // last successful command from the bridge
 };
 // Set by poll() when someone changed the temperature or mode outside the bridge (Equinox away from
 // home, the remote, the panel). Read by netWork() to run Smart right away.
@@ -300,6 +292,10 @@ static bool gateway(bool list, const String &props, String &out, String &err, bo
 static float toC(int v, bool f) { return f ? (v - 32) * 5.0f / 9.0f : (float)v; }
 static int fromC(float c, bool f) { return f ? (int)lroundf(c * 9 / 5 + 32) : (int)lroundf(c); }
 
+static const char *modeName(int m) {
+  return m == 1 ? "heating" : m == 2 ? "cooling" : m == 0 ? "on fan" : m == 3 ? "on dry" : "on its own Auto";
+}
+
 static bool poll() {
   String out, err;
   if (!gateway(true, "", out, err)) { st.error = err; return false; }
@@ -313,62 +309,38 @@ static bool poll() {
     JsonObject s = dev["statusList"];
     auto num = [&](const char *k, int def) { return s[k].isNull() ? def : (int)String(s[k].as<String>()).toFloat(); };
     xSemaphoreTake(lock, portMAX_DELAY);
-    bool wasKnown = st.known, wasOn = st.on;
-    int prevMode = st.mode, prevTarget = st.target;
-    st.online = String(dev["offlineState"] | "1") == "1";
-    st.on = num("t_power", 0) == 1;
-    st.mode = num("t_work_mode", 2);
-    st.fahrenheit = num("t_temp_type", 0) == 1;
-    st.target = num("t_temp", st.fahrenheit ? 72 : 22);
+    smart::Obs o;
+    o.online = String(dev["offlineState"] | "1") == "1";
+    o.on = num("t_power", 0) == 1;
+    o.mode = num("t_work_mode", 2);
+    o.fahrenheit = num("t_temp_type", 0) == 1;
+    o.target = num("t_temp", o.fahrenheit ? 72 : 22);
+    o.turboSupported = !s["t_super"].isNull();
+    o.turbo = num("t_super", 0) == 1;
+    o.sleep = num("t_sleep", 0) > 0;
     int in = num("f_temp_in", -999);
-    st.indoorC = in == -999 ? NAN : toC(in, st.fahrenheit);
+    st.indoorC = in == -999 ? NAN : toC(in, o.fahrenheit);
     st.fan = num("t_fan_speed", 0);
-    st.turboSupported = !s["t_super"].isNull();
-    if (st.turboSupported) {
-      const bool reportedTurbo = num("t_super", 0) == 1;
-      if (reportedTurbo && st.on && cfg.autoOn && !st.turboActive) {
-        // Manual Turbo from the app, remote or AC panel follows the same Smart threshold.
-        st.turboActive = true;
-        st.turboStartup = false;
-        st.turboMode = st.mode;
-        st.turboSeenOn = true;
-      } else if (st.turboActive && reportedTurbo) {
-        st.turboSeenOn = true;
-      } else if (st.turboActive && st.turboSeenOn) {
-        // A user switched Turbo off outside the bridge. Respect that override.
-        st.turboActive = false;
-        st.turboStartup = false;
-        st.turboArmed = false;
-        st.turboMode = -1;
-      }
-    }
-    if (wasKnown && !wasOn && st.on && cfg.autoOn) st.turboArmed = true;
-    // Outside changes while Smart is on. Equinox can't reach the bridge off home Wi-Fi, so it sends the
-    // new set temperature to the AC itself; the bridge picks it up here instead of fighting it with the
-    // old setpoint. Ignored right after the bridge's own commands and on a mode change (some units
-    // swap to a remembered per-mode temperature when the mode changes).
-    bool quiet = !st.lastSentAt || millis() - st.lastSentAt > 90000UL;
-    int idle = cfg.heatSupported ? 1 : 0;
+    const bool sentBefore = st.expectMode >= 0;
+    smart::Event ev = smart::observe(st, o, cfg.autoOn, cfg.heatSupported, millis());
     String outside;
-    if (wasKnown && wasOn && st.on && cfg.autoOn && quiet) {
-      if (st.mode == prevMode && (st.mode == 1 || st.mode == 2) && st.target != prevTarget && st.target != st.lastSentTarget) {
-        cfg.setpoint = toC(st.target, st.fahrenheit);
-        st.lastSentTarget = st.target;
-        adoptedSetpoint = true;
-        outside = "Smart Auto: set temperature changed outside the bridge, now " + String(cfg.setpoint, 1) + "C";
-      } else if (st.mode != prevMode && st.mode != 2 && st.mode != idle && st.mode != st.lastSentMode) {
-        // Dry, fan or the unit's own Auto picked on the remote/panel/Equinox: that's a manual override.
-        cfg.autoOn = false;
-        st.turboArmed = false;
-        outside = "Smart Auto: another mode was picked outside the bridge, Smart off";
-      }
+    if (ev == smart::ADOPTED) {
+      // Equinox can't reach the bridge off home Wi-Fi, so it puts the new set temperature on the AC itself.
+      cfg.setpoint = toC(st.target, st.fahrenheit);
+      adoptedSetpoint = true;
+      outside = "Smart Auto: set temperature changed outside the bridge, now " + String(cfg.setpoint, 1) + "C";
+    } else if (ev == smart::OTHER_MODE) {
+      // Dry, fan or the unit's own Auto picked on the remote/panel/Equinox: that's a manual override.
+      cfg.autoOn = false;
+      smart::dropTurbo(st);
+      outside = "Smart Auto: another mode was picked outside the bridge, Smart off";
     }
-    if (!st.on) { st.turboArmed = false; st.turboActive = false; st.turboSeenOn = false; st.turboStartup = false; st.turboMode = -1; }
-    st.known = true;
+    bool nowConfirmed = sentBefore && st.expectMode < 0 && st.on;
     st.polledAt = millis();
     st.error = "";
     xSemaphoreGive(lock);
     if (outside.length()) { saveAuto(); logEvent(outside); }
+    if (nowConfirmed) logEvent(String("Smart Auto: the AC is now ") + modeName(st.mode));
     return true;
   }
   st.error = "AC not in this ConnectLife account";
@@ -385,7 +357,6 @@ static bool send(const std::vector<std::pair<String, int>> &kv) {
   String out, err;
   bool ok = gateway(false, p, out, err);
   if (!ok) { st.error = err; logEvent("AC: " + err); }
-  else st.lastSentAt = millis();
   return ok;
 }
 
@@ -403,98 +374,47 @@ static float roomC() {
 // a bridge that's connected but not running Smart from one that is.
 static uint32_t autoRanAt = 0;
 static String autoNote = "not run yet";
+static uint32_t lastPoll = 0;
 
 static void runAuto(bool userAction) {
   if (!cfg.autoOn) { autoNote = "Smart off"; return; }
   if (!st.known || !st.online || !st.on) { autoNote = !st.known ? "no AC reading yet" : !st.online ? "AC offline" : "AC off"; return; }
   autoRanAt = millis();
-  bool f = st.fahrenheit;
-  int set = fromC(cfg.setpoint, f);
-  float band = f ? cfg.band * 9 / 5 : cfg.band;
-  int idleMode = cfg.heatSupported ? 1 : 0;
-  bool inSmart = st.mode == 2 || st.mode == idleMode;
-  float room = roomC();
-  float roomU = isnan(room) ? NAN : (f ? room * 9 / 5 + 32 : room);
-  int wanted = inSmart ? st.mode : 2;
-  if (isfinite(roomU)) {
-    if (st.turboArmed && fabsf(roomU - set) >= 1.0f) wanted = roomU > set ? 2 : idleMode;
-    else if (roomU >= set + band) wanted = 2;
-    else if (roomU <= set - band) wanted = idleMode;
-    else if (!inSmart) wanted = roomU >= set ? 2 : idleMode;
-  }
-  autoNote = String(isfinite(roomU) ? "room " + String(room, 1) + "C" : String("no room reading")) +
-             ", wants " + (wanted == 2 ? "cool" : wanted == 1 ? "heat" : "fan") + ", set " + String(cfg.setpoint, 1) + "C";
+  const bool f = st.fahrenheit;
+  smart::Cfg c;
+  c.set = fromC(cfg.setpoint, f);
+  c.band = f ? cfg.band * 9 / 5 : cfg.band;
+  c.heat = cfg.heatSupported;
+  const float room = roomC();
+  const float roomU = isnan(room) ? NAN : (f ? room * 9 / 5 + 32 : room);
+  const smart::Plan p = smart::decide(st, c, roomU, userAction, millis());
+
+  autoNote = String(isfinite(room) ? "room " + String(room, 1) + "C" : String("no room reading")) + ", set " + String(cfg.setpoint, 1) +
+             "C, wants " + (p.wanted == 2 ? "cool" : p.wanted == 1 ? "heat" : "fan") + ", AC is " + modeName(st.mode);
+  if (st.turboActive) autoNote += ", Turbo";
+  if (p.waitMs) autoNote += ", switching in " + String((int)((p.waitMs + 59999) / 60000)) + " min";
+  else if (st.expectMode >= 0 && st.mode != st.expectMode) autoNote += ", sent " + String(st.tries) + "x, not confirmed yet";
+
+  if (!p.any()) return;
   std::vector<std::pair<String, int>> props;
-  int newMode = -1;
-  uint32_t now = millis();
-  if (wanted != st.mode) {
-    if (userAction || !inSmart || (st.turboArmed && isfinite(roomU))) newMode = wanted;
-    else {
-      if (st.pendingMode != wanted) { st.pendingMode = wanted; st.pendingSince = now; }
-      bool held = now - st.pendingSince >= 5UL * 60UL * 1000UL;
-      bool dwell = !st.lastSwitch || now - st.lastSwitch >= 30UL * 60UL * 1000UL;
-      if (held && dwell) newMode = wanted;
-    }
-  } else {
-    st.pendingMode = -1;
-  }
-  if (newMode >= 0) props.push_back({"t_work_mode", newMode});
-  int finalMode = newMode >= 0 ? newMode : st.mode;
-  // Turbo is ConnectLife's t_super switch, not a fan speed. Arm it only on a
-  // fresh Auto activation or power-on, and never restart it on subsequent polls.
-  bool tryStartup = st.turboArmed && isfinite(room);
-  bool startTurbo = tryStartup && st.turboSupported &&
-      ((finalMode == 2 && roomU > set) || (finalMode == 1 && roomU < set));
-  const float turboGap = f ? 3.0f * 9.0f / 5.0f : 3.0f;
-  bool stopTurbo = !startTurbo && st.turboActive &&
-      ((isfinite(roomU) && ((st.turboMode == 2 && roomU <= set - turboGap) ||
-                            (st.turboMode == 1 && roomU >= set + turboGap))) ||
-       finalMode != st.turboMode || (st.turboMode != 1 && st.turboMode != 2));
-  if (startTurbo) props.push_back({"t_super", 1});
-  if (stopTurbo) {
-    props.push_back({"t_super", 0});
-    if (st.turboStartup) props.push_back({"t_fan_speed", 0});
-  }
-  if ((finalMode == 1 || finalMode == 2) && st.target != set) {
-    if (newMode >= 0 || userAction || st.lastSentTarget != set) props.push_back({"t_temp", set});
-  }
-  if (!userAction && newMode < 0 && st.lastSentTarget == set) {
-    props.erase(std::remove_if(props.begin(), props.end(), [](const std::pair<String, int> &p) { return p.first == "t_temp"; }), props.end());
-  }
-  if (props.empty()) {
-    if (tryStartup) st.turboArmed = false;
-    return;
-  }
-  if (send(props)) {
-    if (tryStartup) st.turboArmed = false;
-    if (startTurbo) {
-      st.turboActive = true;
-      st.turboSeenOn = false;
-      st.turboStartup = true;
-      st.turboMode = finalMode;
-      logEvent("Smart Auto: Turbo startup, room " + String(room, 1) + "C");
-    }
-    if (stopTurbo) {
-      st.turboActive = false;
-      st.turboSeenOn = false;
-      st.turboMode = -1;
-      if (st.turboStartup) st.fan = 0;
-      st.turboStartup = false;
-      logEvent("Smart Auto: directional Turbo cutoff or mode change, Turbo off");
-    }
-    if (newMode >= 0) {
-      st.lastSwitch = now; st.lastSentMode = newMode; st.pendingMode = -1;
-      st.mode = newMode;
-      logEvent(String("Smart Auto: ") + (newMode == 2 ? "cooling" : newMode == 1 ? "heating" : "fan") + " (room " + String(room, 1) + "C)");
-    }
-    for (auto &p : props) if (p.first == "t_temp") { st.lastSentTarget = p.second; st.target = p.second; }
-  }
+  if (p.mode >= 0) props.push_back({"t_work_mode", p.mode});
+  if (p.turbo >= 0) props.push_back({"t_super", p.turbo});
+  if (p.temp >= 0) props.push_back({"t_temp", p.temp});
+  if (p.fan >= 0) props.push_back({"t_fan_speed", p.fan});
+  if (!send(props)) { autoNote += ", sending failed, trying again"; return; }   // st is untouched, so the next pass retries
+  smart::sent(st, p, millis());
+  if (p.fan >= 0) st.fan = p.fan;
+  if (p.mode >= 0) logEvent(String("Smart Auto: sent ") + (p.mode == 2 ? "cool" : p.mode == 1 ? "heat" : "fan") +
+                            (st.tries > 1 ? " again (" + String(st.tries) + "x, the AC hadn't switched)" : String("")) +
+                            ", room " + String(room, 1) + "C, set " + String(cfg.setpoint, 1) + "C");
+  if (p.turbo == 1) logEvent("Smart Auto: Turbo startup, room " + String(room, 1) + "C");
+  if (p.turbo == 0) logEvent("Smart Auto: Turbo off, room " + String(room, 1) + "C");
+  lastPoll = millis() - 45000UL;   // read back in about 15 s to see whether the AC did it
 }
 
 // ---------------------------------------------------------------------------------------------
 // The AC task
 
-static uint32_t lastPoll = 0;
 static bool started = false;
 
 // One pass, called from the worker task (no task of its own: saves 24 KB). Never runs while the
@@ -532,10 +452,13 @@ static void netWork(const Cmd &c, bool have) {
         if (eq > 0) kv.push_back({part.substring(0, eq), part.substring(eq + 1).toInt()});
         start = comma + 1;
       }
-      send(kv);
+      if (!send(kv)) send(kv);         // one more try before giving up on a person's command
       lastPoll = millis() - 50000UL;   // read back shortly
     }
-    if (c.userAuto) runAuto(true);
+    if (c.userAuto) {
+      if (!st.known) poll();           // right after a restart
+      runAuto(true);
+    }
     return;
   }
   wantPoll = false;
@@ -578,8 +501,13 @@ struct Tile : Service::HeaterCooler {
     bool previouslyAuto = cfg.autoOn;
     if (active->updated()) { add("t_power", active->getNewVal() ? 1 : 0); st.on = active->getNewVal(); }
     int t = target->updated() ? target->getNewVal() : target->getVal();
-    float c = cool->updated() ? cool->getNewVal<float>() : cool->getVal<float>();
-    float h = heat ? (heat->updated() ? heat->getNewVal<float>() : heat->getVal<float>()) : c - 2 * cfg.band;
+    // Home only shows 16 to 32, so with a set temperature near either end the thresholds on the tile are
+    // clipped. Use Smart's real ones unless Home actually moved that threshold, or Smart's set temperature
+    // and band would shift every time Home writes the tile.
+    auto moved = [](SpanCharacteristic *ch) { return ch && ch->updated() && fabsf(ch->getNewVal<float>() - ch->getVal<float>()) >= 0.25f; };
+    float c = moved(cool) ? cool->getNewVal<float>() : cfg.autoOn ? cfg.setpoint + cfg.band : cool->getVal<float>();
+    float h = moved(heat) ? heat->getNewVal<float>() : cfg.autoOn || !heat ? c - 2 * cfg.band : heat->getVal<float>();
+    if (cfg.autoOn && moved(cool) && !moved(heat)) h = cfg.setpoint - cfg.band;
     bool modeOrTemp = target->updated() || cool->updated() || (heat && heat->updated());
     if (modeOrTemp) {
       if (t == 0) {
@@ -595,9 +523,10 @@ struct Tile : Service::HeaterCooler {
         st.turboArmed = false;
         if (st.turboActive) {
           add("t_super", 0);
-          st.turboActive = false; st.turboSeenOn = false; st.turboStartup = false; st.turboMode = -1;
+          smart::dropTurbo(st);
         }
         saveAuto();
+        c = constrain(c, 16.0f, 32.0f); h = constrain(h, 16.0f, 32.0f);
         if (t == 2) { add("t_work_mode", 2); add("t_temp", fromC(c, f)); st.mode = 2; }
         else if (t == 1 && cfg.heatSupported) { add("t_work_mode", 1); add("t_temp", fromC(h, f)); st.mode = 1; }
       }
@@ -608,7 +537,7 @@ struct Tile : Service::HeaterCooler {
     }
     if (speed->updated() && st.turboActive) {
       add("t_super", 0);
-      st.turboActive = false; st.turboArmed = false; st.turboSeenOn = false; st.turboStartup = false; st.turboMode = -1;
+      smart::dropTurbo(st);
     }
     if (cfg.autoOn && ((!previouslyAuto && modeOrTemp) ||
                        (active->updated() && active->getNewVal()))) st.turboArmed = true;
@@ -668,21 +597,19 @@ static bool applyConfig(const String &body) {
   bool credsChanged = c.user != cfg.user || c.pass != cfg.pass;
   writeFile("/equinox.json", body);
   bool restart = signature(c) != homeSig;
-  bool wasAuto = cfg.autoOn;
+  const Cfg old = cfg;
   cfg = c;
-  if (cfg.autoOn && !wasAuto) st.turboArmed = true;
+  const bool smartChanged = cfg.autoOn != old.autoOn || fabsf(cfg.setpoint - old.setpoint) > 0.05f ||
+                            fabsf(cfg.band - old.band) > 0.05f || cfg.roomAC != old.roomAC;
+  if (cfg.autoOn && !old.autoOn) st.turboArmed = true;
   if (!cfg.autoOn) {
-    st.turboArmed = false;
-    if (st.turboActive) enqueueProps("t_super=0");
-    st.turboActive = false;
-    st.turboSeenOn = false;
-    st.turboStartup = false;
-    st.turboMode = -1;
+    if (st.turboActive && st.turboStartup) enqueueProps("t_super=0");   // only the boost Smart started itself
+    smart::dropTurbo(st);
   }
   sceneauto::loadEquinox(body);
   if (credsChanged) { accessToken = ""; refreshToken = ""; prefs.remove("ac_rt"); }
   wantPoll = true;
-  if (cfg.autoOn) enqueueAutoNow();
+  if (cfg.autoOn && smartChanged) enqueueAutoNow();
   return restart;
 }
 
@@ -701,7 +628,7 @@ static void info(JsonDocument &d) {
   if (!isnan(r)) a["room"] = r;
   JsonObject s = a["auto"].to<JsonObject>();
   s["enabled"] = cfg.autoOn; s["setpoint"] = cfg.setpoint; s["band"] = cfg.band; s["source"] = cfg.roomAC ? "ac" : "govee";
-  if (st.lastSwitch) s["lastSwitchAgo"] = (int)((millis() - st.lastSwitch) / 1000);
+  if (st.switched) s["lastSwitchAgo"] = (int)((millis() - st.lastSwitch) / 1000);
   if (autoRanAt) s["ranAgo"] = (int)((millis() - autoRanAt) / 1000);
   s["note"] = autoNote;
 }
