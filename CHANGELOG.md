@@ -1,5 +1,13 @@
 # Changelog
 
+## [firmware-build-208] - 2027-01-01
+
+## Verified changes since firmware-build-207
+
+- Bridge 1.11.29: accept a mode and set temperature sent to the AC together by Equinox, instead of putting the old set temperature back ([`f59abe07`](https://github.com/soum91/keystone/commit/f59abe078113aa7cbc845e5be81932bba5a7e25e); `Bridge/KeystoneBridge/AC.h`, `Bridge/KeystoneBridge/KeystoneBridge.ino`, `Bridge/KeystoneBridge/SmartCore.h`, and 1 more)
+
+[Inspect exact code changes](https://github.com/soum91/keystone/compare/firmware-build-207...firmware-build-208)
+
 ## [firmware-build-207] - 2027-01-01
 
 ## Verified changes since firmware-build-206
