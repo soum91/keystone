@@ -116,6 +116,21 @@ static void outsideTemperatureIsAdopted() {
   s.ac.temp = s.ac.saved = 24; s.run(2);
   CHECK(s.c.set == 24 && s.ac.mode == HEAT, "set %d mode %d", s.c.set, s.ac.mode);
 }
+// Equinox sends mode and temperature together. The bridge must take both, not put its old temperature back.
+static void outsideModeAndTemperatureAreAdopted() {
+  Sim s; s.c.set = 16; s.ac.temp = s.ac.saved = 16; s.room = 17; s.outside = 17; s.run(10);
+  s.ac.mode = HEAT; s.ac.temp = s.ac.saved = 23; int sentBefore = s.ac.tempsSent + s.ac.modesSent;
+  s.run(60);
+  CHECK(s.c.set == 23 && s.ac.mode == HEAT && s.ac.temp == 23, "set %d mode %d temp %d", s.c.set, s.ac.mode, s.ac.temp);
+  CHECK(s.ac.tempsSent + s.ac.modesSent == sentBefore, "%d needless commands", s.ac.tempsSent + s.ac.modesSent - sentBefore);
+}
+// A change made elsewhere right after the bridge switched modes counts too.
+static void outsideChangeSoonAfterSwitch() {
+  Sim s; s.c.set = 16; s.ac.temp = s.ac.saved = 16; s.room = 20; s.outside = 20; s.run(10);
+  s.c.set = 23; s.run(2);
+  s.ac.temp = s.ac.saved = 25; s.run(3);
+  CHECK(s.c.set == 25 && s.ac.temp == 25, "set %d temp %d", s.c.set, s.ac.temp);
+}
 static void otherModeTurnsSmartOff() {
   Sim s; s.run(5); s.ac.mode = 3; s.tick();
   CHECK(!s.smartOn && s.ac.mode == 3, "smart %d mode %d", s.smartOn, s.ac.mode);
@@ -147,6 +162,7 @@ static void noTurboWithSleep() {
 int main() {
   raiseSetSwitchesToHeat(); requestSurvivesFailedCalls(); ignoredCommandIsSentAgain(); reachingSetDoesNotReverse();
   turboTemperatureIsNotAdopted(); leftoverTurboTemperatureIsCorrected(); outsideTemperatureIsAdopted();
+  outsideModeAndTemperatureAreAdopted(); outsideChangeSoonAfterSwitch();
   otherModeTurnsSmartOff(); driftSwitchesByItself(); quietDay(); noTurboWithSleep();
   printf(failures ? "%d check(s) failed\n" : "Smart core: all checks passed\n", failures);
   return failures ? 1 : 0;

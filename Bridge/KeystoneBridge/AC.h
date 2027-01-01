@@ -379,7 +379,6 @@ static uint32_t lastPoll = 0;
 static void runAuto(bool userAction) {
   if (!cfg.autoOn) { autoNote = "Smart off"; return; }
   if (!st.known || !st.online || !st.on) { autoNote = !st.known ? "no AC reading yet" : !st.online ? "AC offline" : "AC off"; return; }
-  autoRanAt = millis();
   const bool f = st.fahrenheit;
   smart::Cfg c;
   c.set = fromC(cfg.setpoint, f);
@@ -395,13 +394,14 @@ static void runAuto(bool userAction) {
   if (p.waitMs) autoNote += ", switching in " + String((int)((p.waitMs + 59999) / 60000)) + " min";
   else if (st.expectMode >= 0 && st.mode != st.expectMode) autoNote += ", sent " + String(st.tries) + "x, not confirmed yet";
 
-  if (!p.any()) return;
+  if (!p.any()) { autoRanAt = millis(); return; }
   std::vector<std::pair<String, int>> props;
   if (p.mode >= 0) props.push_back({"t_work_mode", p.mode});
   if (p.turbo >= 0) props.push_back({"t_super", p.turbo});
   if (p.temp >= 0) props.push_back({"t_temp", p.temp});
   if (p.fan >= 0) props.push_back({"t_fan_speed", p.fan});
   if (!send(props)) { autoNote += ", sending failed, trying again"; return; }   // st is untouched, so the next pass retries
+  autoRanAt = millis();            // only when it got through, so Equinox notices a bridge that can't reach the AC
   smart::sent(st, p, millis());
   if (p.fan >= 0) st.fan = p.fan;
   if (p.mode >= 0) logEvent(String("Smart Auto: sent ") + (p.mode == 2 ? "cool" : p.mode == 1 ? "heat" : "fan") +
@@ -438,6 +438,7 @@ static void step() {
   acNetBusy = false;
 }
 
+static uint32_t propsAt = 0;
 static void netWork(const Cmd &c, bool have) {
   if (have) {
     if (c.props.length()) {
@@ -453,10 +454,13 @@ static void netWork(const Cmd &c, bool have) {
         start = comma + 1;
       }
       if (!send(kv)) send(kv);         // one more try before giving up on a person's command
+      propsAt = millis();
       lastPoll = millis() - 50000UL;   // read back shortly
     }
     if (c.userAuto) {
-      if (!st.known) poll();           // right after a restart
+      // Look first: Equinox may have switched the AC already, and the last reading can be a minute old. Not
+      // right after a command from here, when ConnectLife may still show the state from before it.
+      if (!st.known || (millis() - st.polledAt > 5000UL && (!propsAt || millis() - propsAt > 15000UL))) poll();
       runAuto(true);
     }
     return;

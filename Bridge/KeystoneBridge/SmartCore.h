@@ -58,7 +58,7 @@ struct Mem {
   int lastSentMode = -1, lastSentTarget = -1;
   int expectMode = -1, tries = 0;                   // sent, not yet reported back
   uint32_t expectAt = 0, confirmedAt = 0;
-  bool confirmed = false;
+  bool confirmed = false, tempSeen = true;           // tempSeen: the AC has reported the temperature sent with the switch
   bool force = false, directed = false;             // a person's change that hasn't been carried out yet
   int lastSet = -1;
   bool lastSetF = false;
@@ -118,7 +118,10 @@ static inline Event observe(Mem &m, const Obs &o, bool smartOn, bool heat, uint3
   Event ev = NONE;
   const int idle = heat ? HEAT : FAN;
   if (!turbo) {
-    const bool afterSwitch = hadExpect || o.mode != prevMode || (m.confirmed && now - m.confirmedAt < 3 * MIN);
+    // Right after a switch made here the unit may show its own number for the new mode. Once it has shown ours,
+    // or when the mode was changed by someone else along with the temperature (Equinox does that), it's a request.
+    if (o.target == m.lastSentTarget) m.tempSeen = true;
+    const bool afterSwitch = hadExpect || (!m.tempSeen && m.confirmed && now - m.confirmedAt < 3 * MIN);
     const bool turboLeftover = m.turboEnded && now - m.turboEndedAt < 5 * MIN && o.target == m.turboPin;
     if (wasKnown && wasOn && smartOn && !afterSwitch && !turboLeftover && (o.mode == COOL || o.mode == HEAT) &&
         m.baseTarget >= 0 && o.target != m.baseTarget && o.target != m.lastSentTarget) {
@@ -215,6 +218,7 @@ static inline Plan decide(Mem &m, const Cfg &c, float room, bool person, uint32_
 static inline void sent(Mem &m, const Plan &p, uint32_t now) {
   if (p.mode >= 0) {
     m.expectMode = p.mode; m.expectAt = now; m.tries++;
+    m.tempSeen = false;
     m.lastSentMode = p.mode; m.pendingMode = -1;
     m.lastSwitch = now; m.switched = true;
   }
