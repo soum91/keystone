@@ -19,6 +19,8 @@ static const uint32_t HOLD = 5 * MIN;          // the room must ask for the othe
 static const uint32_t DWELL = 10 * MIN;        // minimum between automatic switches
 static const uint32_t RESEND = 75UL * 1000UL;  // the AC hasn't reported the new mode: send it again
 static const uint32_t RESEND_SLOW = 10 * MIN;  // after three tries
+static const uint32_t TURBO_MAX = 60 * MIN;    // Turbo never runs longer than this under Smart, whatever the readings say
+static const uint32_t PIN_WAIT = 4 * MIN;      // a reported 16 (cool) has to stay without Turbo this long to count
 
 enum { FAN = 0, HEAT = 1, COOL = 2 };
 
@@ -49,7 +51,7 @@ struct Mem {
   // Turbo.
   bool turboSupported = false, turboActive = false, turboArmed = false, turboSeenOn = false, turboStartup = false;
   int turboMode = -1, turboPin = -1;
-  uint32_t turboSentAt = 0, turboEndedAt = 0;
+  uint32_t turboSentAt = 0, turboEndedAt = 0, turboSince = 0;
   bool turboEnded = false;
   // Switching.
   int pendingMode = -1;
@@ -65,6 +67,8 @@ struct Mem {
   // Set temperature.
   int baseTarget = -1, tempTries = 0;
   uint32_t tempSentAt = 0;
+  int heldTarget = -1;                              // reported, but it may be Turbo's: see turboLike()
+  uint32_t heldSince = 0;
 };
 
 static inline float gapOf(bool f) { return f ? 2.0f : 1.0f; }
@@ -72,6 +76,10 @@ static inline float gapOf(bool f) { return f ? 2.0f : 1.0f; }
 /// How far past the set temperature Turbo may run: up to 3 C, but never more than halfway to the point where
 /// Smart would switch to the opposite mode (3 C past with a 3 C band used to trigger that switch every time).
 static inline float turboPast(const Cfg &c, bool f) { return fminf(f ? 5.4f : 3.0f, c.band / 2); }
+
+/// A number Turbo puts on the AC. The cloud can show it before it shows Turbo itself, and it was then taken for
+/// the set temperature: Smart at 20 became Smart at 32, with Turbo on to get there.
+static inline bool turboLike(int mode, int t, bool f) { return mode == HEAT ? t >= (f ? 86 : 30) : t <= (f ? 64 : 18); }
 
 /// The mode to reason with: what was just sent, until the AC has had time to report it.
 static inline int effectiveMode(const Mem &m) { return m.expectMode >= 0 ? m.expectMode : m.mode; }
@@ -100,7 +108,7 @@ static inline Event observe(Mem &m, const Obs &o, bool smartOn, bool heat, uint3
   if (turbo) {
     m.turboPin = o.target;
     if (!m.turboActive && smartOn) {     // switched on from an app, the remote or the panel
-      m.turboActive = true; m.turboStartup = false; m.turboMode = o.mode;
+      m.turboActive = true; m.turboStartup = false; m.turboMode = o.mode; m.turboSince = now;
     }
     m.turboSeenOn = m.turboActive;
   } else {
@@ -123,12 +131,22 @@ static inline Event observe(Mem &m, const Obs &o, bool smartOn, bool heat, uint3
     if (o.target == m.lastSentTarget) m.tempSeen = true;
     const bool afterSwitch = hadExpect || (!m.tempSeen && m.confirmed && now - m.confirmedAt < 3 * MIN);
     const bool turboLeftover = m.turboEnded && now - m.turboEndedAt < 5 * MIN && o.target == m.turboPin;
+    bool hold = false;
     if (wasKnown && wasOn && smartOn && !afterSwitch && !turboLeftover && (o.mode == COOL || o.mode == HEAT) &&
         m.baseTarget >= 0 && o.target != m.baseTarget && o.target != m.lastSentTarget) {
-      m.lastSentTarget = o.target;
-      ev = ADOPTED;
+      bool take = true;
+      if (turboLike(o.mode, o.target, o.fahrenheit)) {
+        if (m.heldTarget != o.target) { m.heldTarget = o.target; m.heldSince = now; }
+        // Cooling to 16 is something people do ask for, so it counts once it stays. Heating to 30 never does.
+        take = o.mode == COOL && now - m.heldSince >= PIN_WAIT;
+        hold = !take && o.mode == COOL;
+      }
+      if (take) { m.lastSentTarget = o.target; ev = ADOPTED; }
     }
-    if (!turboLeftover) m.baseTarget = o.target;
+    if (!hold) m.heldTarget = -1;
+    if (!turboLeftover && !hold) m.baseTarget = o.target;
+  } else {
+    m.heldTarget = -1;
   }
   if (wasKnown && wasOn && smartOn && !hadExpect && o.mode != prevMode && o.mode != COOL && o.mode != idle &&
       o.mode != m.lastSentMode)
@@ -191,7 +209,7 @@ static inline Plan decide(Mem &m, const Cfg &c, float room, bool person, uint32_
   if (m.turboActive) {
     const float past = turboPast(c, f);
     const bool reached = haveRoom && ((m.turboMode == COOL && room <= c.set - past) || (m.turboMode == HEAT && room >= c.set + past));
-    if (reached || final != m.turboMode || !heatOrCool) {
+    if (reached || now - m.turboSince >= TURBO_MAX || final != m.turboMode || !heatOrCool) {
       p.turbo = 0;
       if (m.turboStartup) p.fan = 0;
       if (heatOrCool) p.temp = c.set;               // the unit may have left its Turbo temperature behind
@@ -199,7 +217,7 @@ static inline Plan decide(Mem &m, const Cfg &c, float room, bool person, uint32_
   }
 
   // Set temperature. Left alone while Turbo runs: that would cancel it, and the reported number isn't ours.
-  if (heatOrCool && p.temp < 0 && m.target != c.set && !m.turboActive) {
+  if (heatOrCool && p.temp < 0 && m.target != c.set && !m.turboActive && m.heldTarget < 0) {
     const bool again = now - m.tempSentAt >= 3 * MIN && m.tempTries < 3;
     if (p.mode >= 0 || m.lastSentTarget != c.set || again) p.temp = c.set;
   }
@@ -228,7 +246,7 @@ static inline void sent(Mem &m, const Plan &p, uint32_t now) {
   }
   if (p.turbo == 1) {
     m.turboArmed = false; m.turboActive = true; m.turboSeenOn = false; m.turboStartup = true;
-    m.turboMode = p.wanted; m.turboSentAt = now;
+    m.turboMode = p.wanted; m.turboSentAt = m.turboSince = now;
   } else if (p.turbo == 0) {
     m.turboActive = m.turboSeenOn = m.turboStartup = false;
     m.turboMode = -1;

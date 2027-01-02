@@ -88,7 +88,8 @@ sent again. The decisions are in `KeystoneBridge/SmartCore.h`, tested by `tests/
 When Smart is turned on or the AC powers on with Smart enabled, Keystone also starts Turbo once if the room is
 at least 1°C away from the set temperature in the direction it is running, ConnectLife reports Turbo support and
 Sleep is off. Turbo makes the AC move its own set temperature (16°C in cool); Smart ignores that number, turns
-Turbo off half a band past its own set temperature (at most 3°C) and puts the set temperature back.
+Turbo off half a band past its own set temperature (at most 3°C) and puts the set temperature back. Turbo never runs
+longer than 60 minutes under Smart. A reported 30°C or more in heat is never taken as a set temperature.
 This applies only to Equinox's Smart mode. The AC's native Auto mode never starts the boost,
 and leaving Smart does not force the next mode's fan speed.
 

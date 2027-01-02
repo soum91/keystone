@@ -15,14 +15,16 @@ struct AC {
   bool on = true, turbo = false;
   int mode = COOL, temp = 20, saved = 20;
   int tempsSent = 0, modesSent = 0;
+  int pin = 30;                             // where Turbo puts the set temperature in heat
+  bool flagLate = false;                    // the cloud reports Turbo's temperature but not (yet) Turbo itself
   void apply(const Plan &p) {
     if (p.turbo == 0 && turbo) { turbo = false; temp = saved; }
     if (p.fan >= 0 && turbo) { turbo = false; temp = saved; }
     if (p.temp >= 0) { turbo = false; temp = saved = p.temp; tempsSent++; }
     if (p.mode >= 0) { if (turbo) { turbo = false; temp = saved; } mode = p.mode; modesSent++; }
-    if (p.turbo == 1) { saved = temp; turbo = true; temp = mode == HEAT ? 30 : 16; }
+    if (p.turbo == 1) { saved = temp; turbo = true; temp = mode == HEAT ? pin : 16; }
   }
-  Obs obs() const { Obs o; o.online = true; o.on = on; o.turboSupported = true; o.turbo = turbo; o.mode = mode; o.target = temp; return o; }
+  Obs obs() const { Obs o; o.online = true; o.on = on; o.turboSupported = true; o.turbo = turbo && !flagLate; o.mode = mode; o.target = temp; return o; }
 };
 
 struct Sim {
@@ -153,6 +155,38 @@ static void quietDay() {
     CHECK(s.ac.tempsSent + s.ac.modesSent <= 3, "outside %.0f: %d commands", out, s.ac.tempsSent + s.ac.modesSent);
   }
 }
+// Jan 1 2027: set 20, Turbo on in heat, two hours later the room was past 25 (31 at the AC) and it was still
+// going. The cloud shows Turbo's own 32 a poll before it shows Turbo, and 32 was taken for the set temperature.
+static void turboTemperatureReportedBeforeTurbo() {
+  for (int late : {1, 2, 3}) for (bool heat : {true, false}) {
+    Sim s; s.c.set = 20; s.ac.pin = 32; s.ac.temp = s.ac.saved = 20; s.ac.mode = heat ? HEAT : COOL;
+    s.room = heat ? 17 : 24; s.outside = heat ? 15 : 30; s.run(5);
+    s.ac.turbo = true; s.ac.temp = heat ? 32 : 16; s.ac.flagLate = true; s.run(late);
+    s.ac.flagLate = false;
+    float worst = s.room;
+    for (int i = 0; i < 120; i++) { s.tick(); worst = heat ? fmaxf(worst, s.room) : fminf(worst, s.room); }
+    CHECK(s.c.set == 20, "late %d heat %d: set became %d", late, heat, s.c.set);
+    CHECK(!s.ac.turbo && fabsf(worst - 20) < 2.5, "late %d heat %d: turbo %d, room reached %.1f", late, heat, s.ac.turbo, worst);
+  }
+}
+// Never longer than an hour, even with a room reading that doesn't move.
+static void turboHasATimeLimit() {
+  for (int mode : {HEAT, COOL}) {
+    Sim s; s.c.set = 21; s.ac.temp = s.ac.saved = 21; s.ac.mode = mode; s.run(2);
+    s.ac.saved = 21; s.ac.turbo = true; s.ac.temp = mode == HEAT ? 32 : 16;
+    int t = 0;
+    while (s.ac.turbo && t < 300) { s.room = mode == HEAT ? 19 : 23; s.tick(); t++; }
+    CHECK(t <= 62, "mode %d: %d min", mode, t);
+    CHECK(s.ac.temp == 21, "mode %d: left at %d", mode, s.ac.temp);
+  }
+}
+// 32 in heat is never a request, 16 in cool is one when it stays.
+static void outsideSixteenStillWorks() {
+  Sim s; s.run(5); s.ac.temp = s.ac.saved = 16; s.run(6);
+  CHECK(s.c.set == 16 && s.ac.temp == 16, "set %d temp %d", s.c.set, s.ac.temp);
+  Sim h; h.ac.mode = HEAT; h.room = h.outside = 20; h.run(5); h.ac.temp = h.ac.saved = 32; h.run(8);
+  CHECK(h.c.set == 21 && h.ac.temp == 21, "heat: set %d temp %d", h.c.set, h.ac.temp);
+}
 static void noTurboWithSleep() {
   Mem m; Cfg c; c.set = 20; Obs o; o.online = o.on = o.turboSupported = o.sleep = true; o.target = 20;
   observe(m, o, true, true, 1000); m.turboArmed = true;
@@ -160,6 +194,7 @@ static void noTurboWithSleep() {
 }
 
 int main() {
+  turboTemperatureReportedBeforeTurbo(); turboHasATimeLimit(); outsideSixteenStillWorks();
   raiseSetSwitchesToHeat(); requestSurvivesFailedCalls(); ignoredCommandIsSentAgain(); reachingSetDoesNotReverse();
   turboTemperatureIsNotAdopted(); leftoverTurboTemperatureIsCorrected(); outsideTemperatureIsAdopted();
   outsideModeAndTemperatureAreAdopted(); outsideChangeSoonAfterSwitch();

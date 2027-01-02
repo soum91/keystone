@@ -578,7 +578,8 @@ struct Tile : Service::HeaterCooler {
 static void load() {
   lock = xSemaphoreCreateMutex();
   parseCfg(readFile("/equinox.json"), cfg);
-
+  // Firmware up to 1.11.29 could save Turbo's own temperature (30 to 32) as Smart's. Don't keep heating to it.
+  if (cfg.autoOn && cfg.setpoint >= 30) { cfg.setpoint = 21; saveAuto(); }
 }
 
 static void addAccessory(std::vector<uint32_t> &used) {
