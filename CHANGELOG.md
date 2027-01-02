@@ -1,5 +1,13 @@
 # Changelog
 
+## [firmware-build-209] - 2027-01-02
+
+## Verified changes since firmware-build-208
+
+- Bridge 1.11.30: stop taking Turbo's own 30 to 32 C for Smart's set temperature, which kept Turbo heating far past it ([`64a2e943`](https://github.com/soum91/keystone/commit/64a2e9432e7a5ae419576aa05f8c82ff82f3be92); `Bridge/KeystoneBridge/AC.h`, `Bridge/KeystoneBridge/KeystoneBridge.ino`, `Bridge/KeystoneBridge/SmartCore.h`, and 2 more)
+
+[Inspect exact code changes](https://github.com/soum91/keystone/compare/firmware-build-208...firmware-build-209)
+
 ## [firmware-build-208] - 2027-01-01
 
 ## Verified changes since firmware-build-207
